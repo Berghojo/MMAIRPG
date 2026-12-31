@@ -777,7 +777,7 @@ struct Actor {
     std::array<uint8_t, SKILL_SLOTS> drained{};   // further uses missing behind that one
     std::array<AbilityBuild, SKILL_SLOTS> evolution{};
     StatBoosts boosts;
-    std::array<std::array<uint8_t, MAX_TRIGGERS>, SKILL_SLOTS> triggered{};  // evolved effects fired since each ability was last used
+    std::array<std::array<uint8_t, MAX_TRIGGERS>, BASIC_SLOT + 1> triggered{};  // evolved effects fired since each ability was last used
     AbilityRun ability;
     RopeRide ride;
     float ropePause = 0;          // until this body may ride a rope again, whoever it belongs to
@@ -851,6 +851,7 @@ struct Actor {
     // class basic attack (party members): rifle heat and aim
     int heat = 0;                 // Rifle: shots since the last vent
     bool shotFired = false;       // Rifle: this step's shot is out
+    bool blowRaised = false;      // this step has set off what it does whether it hits or not
     int aimTarget = 0;            // who the current shot or blow aims at (0 = straight ahead)
     float swoopTime = 0;          // seconds the hero has been diving onto an enemy with a blow in the hand, 0 = not
     float rad = 0;
@@ -972,6 +973,7 @@ struct CombatEvent {
     bool critical = false;  // Hit, Kill
     float charge = 0;       // AbilityMark: of the ability behind it
     AbilityId ability = AbilityId::None;  // Evolved, EchoBlast: whose trigger it was, for armour lent to another class
+    uint8_t form = 0;       // Swing, Shot: of the basic attack
 };
 
 /** A steam-rifle bullet or thrown vial (class skills). */
@@ -1422,6 +1424,10 @@ private:
     void updateCombat(Actor& a, float dt);
     /** The class basic attack of a party member, nullptr for the classic sword combo (enemies, guards). */
     const BasicAttack* classAttack(const Actor& a) const;
+    int openingStep(const Actor& a, const BasicAttack& attack) const;
+    float strideOfBlow(const Actor& a, const AttackStep& step) const;
+    void raiseBlow(Actor& a, const AttackStep& step, TriggerEvent on, const Actor* struck, float share = 1);
+    void fireBasicShot(Actor& a, const BasicAttack& attack, const AttackStep& step);
     /** Starts step `step` of the actor's class basic attack (Attack1..3 by step, style/step on the pose). */
     void startClassStep(Actor& a, int step);
     /** Seconds of the actor's current action (class attack steps from their def). */

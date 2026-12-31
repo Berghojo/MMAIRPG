@@ -174,7 +174,7 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
             break;
         case TriggerEffect::Echo: repeatThroughNodes(owner, m, t); break;
         case TriggerEffect::Refund:
-            owner.cooldown[size_t(m.slot)] = std::max(0.0f, owner.cooldown[size_t(m.slot)] - t.seconds);
+            if (m.slot < SKILL_SLOTS) owner.cooldown[size_t(m.slot)] = std::max(0.0f, owner.cooldown[size_t(m.slot)] - t.seconds);
             break;
         case TriggerEffect::Quicken:
             for (int slot = 0; slot < SKILL_SLOTS; ++slot)
@@ -189,7 +189,7 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
             if (Actor* victim = find(m.subject); victim && hostileTo(owner, *victim))
                 if (const float rest = eatFire(*victim); rest > 0) {
                     damageFrom(owner.id, m.where, *victim, rest, m.def.threat, false);
-                    owner.cooldown[size_t(m.slot)] = std::max(0.0f, owner.cooldown[size_t(m.slot)] - t.seconds);
+                    if (m.slot < SKILL_SLOTS) owner.cooldown[size_t(m.slot)] = std::max(0.0f, owner.cooldown[size_t(m.slot)] - t.seconds);
                 }
             break;
         case TriggerEffect::Frost:
@@ -683,6 +683,7 @@ void WorldSim::adoptEvolution(const EvolutionProgress& evolution) {
     Actor& p = actors_[0];
     for (int slot = 0; slot < SKILL_SLOTS; ++slot) p.evolution[size_t(slot)] = progress_.evolution.of(p.cls, slot);
     p.boosts = progress_.evolution.boosts(p.cls);
+    p.anim.attackForm = uint8_t(attackFormOf(p.evolution));
 }
 
 }  // namespace game

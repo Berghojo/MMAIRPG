@@ -88,7 +88,7 @@ bool Game::shoutFor(const Actor& hero, int skill) {
 /** The last blow of a basic combo, or a rifle letting off steam after its last shot, earns a battle cry. */
 bool Game::shoutAtStrike(const Actor& hero, const CombatEvent& e) {
     if (arena_ || hero.faction != Faction::Player || hero.slot < 0 || hero.cls >= ClassId::Count) return false;
-    const BasicAttack& attack = basicAttack(e.style);
+    const BasicAttack& attack = basicAttack(e.style, e.form);
     const int last = attack.projectile ? 1 : attack.steps - 1;
     if (int(e.step) != last) return false;
     const int number = std::min(STRIKE_LINES - 1, int(fx_.range(0, float(STRIKE_LINES))));

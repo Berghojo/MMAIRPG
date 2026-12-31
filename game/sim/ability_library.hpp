@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "game/sim/ability.hpp"
+#include "game/sim/classes.hpp"
 #include "game/sim/stat_boost.hpp"
 
 namespace game {
@@ -119,6 +120,8 @@ struct EvolutionBalance {
 
 struct AbilityLibrary {
     std::vector<std::unique_ptr<AbilityDefinition>> abilities;  // by class, then slot
+    std::vector<std::unique_ptr<AbilityDefinition>> carriers;   // of the triggers of basic attacks
+    std::array<std::array<BasicAttack, ATTACK_FORMS>, size_t(ClassId::Count)> attacks{};
     EvolutionBalance balance;
     uint64_t fingerprint = 0;  // of the files: server and client compare it before they play together
 

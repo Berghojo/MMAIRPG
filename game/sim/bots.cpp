@@ -465,7 +465,7 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
         const bool free = act == Action::None || act == Action::Attack1 || act == Action::Attack2 || act == Action::Attack3;
         const float facingErr = std::abs(angleDiff(a.anim.yaw, std::atan2(fp.x - me.x, fp.y - me.y)));
         if (shooter) {
-            if (fd < basicAttack(cd.attackStyle).reach() - 1.0f && in.skill < 0 && free) in.attack = true;
+            if (fd < basicAttack(cd.attackStyle, a.anim.attackForm).reach() - 1.0f && in.skill < 0 && free) in.attack = true;
         } else {
             const bool melee = cd.role == PartyRole::Tank || closeFighter || staffTime || fd < 2.4f;
             const float extra = cd.attackStyle == AttackStyle::LanternStaff ? 1.6f : 0.9f;  // the staff reaches further

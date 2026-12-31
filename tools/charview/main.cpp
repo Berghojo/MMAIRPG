@@ -7,7 +7,7 @@
 //
 //   mm_charview [--set <class set>] [--legendaer <collection>[,<0..2>]] [--archetype <0..9> | --look <hex|{mensch,elf,zwerg}-{w,m}|ratte[-w]|automat[-w]> | --npc <role>,<variant>]
 //               [--facial 0..4] [--naked] [--slider <k>,<0..255>] [--lod 0..2] [--size <px>] [--zoom <y0>,<y1>] [--wire] [--slots] [--obj <file>]
-//               [--turnaround <arm deg>,<leg deg>[,<arm forward deg>,<elbow deg>[,<lean deg>[,<shrug deg>]]]] [--yaws <deg>,<deg>,<deg>,<deg>] [--mask] [--symbol <slot> (one piece alone, transparent)] [--motion <m/s>,<drawn 0|1>,<yaw deg>,<from s>,<step s>[,<speed before>]] [--body-obj <file> (posed with --turnaround; .skin: linear skinning per vertex, .parts: body part shares, .weights: bone influences, .bones: rig joints in bind space, .frames: bone bind matrices as 3x4 rows)] --out <file.png>
+//               [--turnaround <arm deg>,<leg deg>[,<arm forward deg>,<elbow deg>[,<lean deg>[,<shrug deg>]]]] [--yaws <deg>,<deg>,<deg>,<deg>] [--mask] [--symbol <slot> (one piece alone, transparent)] [--motion <m/s>,<drawn 0|1>,<yaw deg>,<from s>,<step s>[,<speed before>]] [--angriff <yaw deg> (one sheet per form of the basic attack, a row per blow: wind-up, blow, follow-through, recovery; --out names the folder)] [--body-obj <file> (posed with --turnaround; .skin: linear skinning per vertex, .parts: body part shares, .weights: bone influences, .bones: rig joints in bind space, .frames: bone bind matrices as 3x4 rows)] --out <file.png>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -288,6 +288,44 @@ std::vector<std::vector<Mat4>> motionFrames(const game::Appearance& look, const 
     return frames;
 }
 
+game::AttackStyle styleOf(game::Weapon weapon) {
+    switch (weapon) {
+        case game::Weapon::Rifle: return game::AttackStyle::Rifle;
+        case game::Weapon::LanternStaff: return game::AttackStyle::LanternStaff;
+        case game::Weapon::Cleaver: return game::AttackStyle::DualCleaver;
+        case game::Weapon::GreatKatana: return game::AttackStyle::GreatKatana;
+        default: return game::AttackStyle::SabreShield;
+    }
+}
+
+/** Four moments of one blow, played after the blows before it as in a fight. */
+std::vector<std::vector<Mat4>> attackFrames(const game::Appearance& look, const Skeleton& skel, int form, int step) {
+    game::CharacterState s = motionStart(look, {0, 1, 0, 0, 0});
+    for (float t = 0; t < 1.0f; t += MOTION_STEP) stepMotion(s, 0);
+    s.attackStyle = styleOf(look.weapon()), s.attackForm = uint8_t(form);
+    std::vector<std::vector<Mat4>> frames;
+    for (int k = 0; k <= step; ++k) {
+        const game::AttackStep& blow = game::basicAttack(s.attackStyle, form).at(k);
+        const game::SwingBeats beats = game::swingBeats(blow);
+        s.action = k == 0 ? game::Action::Attack1 : k == 1 ? game::Action::Attack2 : game::Action::Attack3;
+        s.attackStep = uint8_t(k), s.actionTime = 0;
+        const float chained = beats.end - 0.5f * blow.recovery;
+        const std::array<float, MOTION_VIEWS> moments{beats.wind, beats.hit, beats.follow, chained};
+        for (const float moment : moments) {
+            while (s.actionTime < moment - 1e-4f) s.actionTime += MOTION_STEP, stepMotion(s, 0);
+            if (k < step) continue;
+            Pose pose;
+            Mat4 root;
+            game::HumanoidAnimator().evaluate(s, game::Ground{}, pose, root);
+            pose.rotation.resize(skel.size());
+            game::keepBothHandsOnHilt(skel, s, pose);
+            frames.emplace_back();
+            computeWorld(skel, pose, root, frames.back());
+        }
+    }
+    return frames;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -298,6 +336,7 @@ int main(int argc, char** argv) {
     bool wire = false, slots = false, posed = false, maskOnly = false, authored = false;
     float armDegrees = 0, legDegrees = 0, armForwardDegrees = 0, elbowDegrees = 0, leanDegrees = 0, shrugDegrees = 0;
     MotionView motion;
+    float attackYaw = -1000;
     bool moving = false;
     int iconSlot = -1;
     float yaws[4] = {0, 0.7f, 1.5708f, 3.14159f};
@@ -346,7 +385,8 @@ int main(int argc, char** argv) {
         } else if (k == "--motion") {
             moving = motion.parse(val());
             if (!moving) return std::fprintf(stderr, "--motion braucht mindestens 5 Werte\n"), 2;
-        } else if (k == "--mask") maskOnly = true;
+        } else if (k == "--angriff") attackYaw = float(std::atof(val().c_str()));
+        else if (k == "--mask") maskOnly = true;
         else if (k == "--wire") wire = true;
         else if (k == "--glb") authored = true;
         else if (k == "--slots") slots = true;
@@ -471,6 +511,28 @@ int main(int argc, char** argv) {
             tint = nullptr;
         }
     };
+    if (attackYaw > -999) {
+        moving = true, motion.drawn = 1;
+        const int H = size, W = size * 6 / 5;
+        const float scale = float(H) / 2.9f;
+        bool written = true;
+        for (int form = 0; form < game::ATTACK_FORMS; ++form) {
+            const game::BasicAttack& attack = game::basicAttack(styleOf(look.weapon()), form);
+            const int rows = attack.lastBeforeCooling() ? game::RIFLE_LAST_SHOT + 1 : int(attack.steps);
+            Canvas sheet(W * MOTION_VIEWS, H * rows);
+            for (int row = 0; row < rows; ++row) {
+                Canvas strip(W * MOTION_VIEWS, H);
+                const auto blow = attackFrames(look, m.skel, form, row);
+                for (int v = 0; v < MOTION_VIEWS; ++v) setPose(blow[size_t(v)]), addCharacter(), raster(strip, v * W, W, tris, attackYaw * PI / 180.0f, scale, 1.15f, false);
+                std::copy(strip.c.begin(), strip.c.end(), sheet.c.begin() + std::ptrdiff_t(size_t(row) * size_t(W * MOTION_VIEWS * H)));
+            }
+            std::vector<uint8_t> px(sheet.c.size() * 4, 255);
+            for (size_t i = 0; i < sheet.c.size(); ++i)
+                px[i * 4] = uint8_t(std::clamp(sheet.c[i].x, 0.0f, 1.0f) * 255), px[i * 4 + 1] = uint8_t(std::clamp(sheet.c[i].y, 0.0f, 1.0f) * 255), px[i * 4 + 2] = uint8_t(std::clamp(sheet.c[i].z, 0.0f, 1.0f) * 255);
+            written = writePng(out + "/form_" + std::to_string(form) + ".png", sheet.w, sheet.h, px) && written;
+        }
+        return written ? 0 : 1;
+    }
     if (moving) setPose(frames[0]);
     addCharacter();
     if (!obj.empty()) {

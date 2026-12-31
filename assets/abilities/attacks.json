@@ -1,0 +1,344 @@
+{
+  "ronin": {
+    "plain": {
+      "name": "Grosse Klinge",
+      "text": "Zwei weite Hiebe und ein Spalter, jeder schickt eine Klingenwelle los.",
+      "steps": [
+        {"move": "hieb", "time": [0.22, 0.12, 0.24], "damage": 17, "range": 3.0, "arc": 1.2, "advance": 0.4, "wave": [13, 0.9]},
+        {"move": "rueckhand", "time": [0.22, 0.12, 0.26], "damage": 17, "range": 3.0, "arc": 1.2, "advance": 0.4, "wave": [13, 0.9]},
+        {"move": "spalter", "time": [0.34, 0.13, 0.36], "damage": 30, "range": 3.2, "arc": 0.8, "advance": 0.9, "wave": [13, 1.4]}
+      ]
+    },
+    "flow": {
+      "name": "Kolbenschlag",
+      "text": "Drei schwere Hiebe. Der dritte entlaedt Dampf und schleudert alle vor dir zurueck.",
+      "steps": [
+        {"move": "hieb", "time": [0.19, 0.11, 0.24], "damage": 16, "range": 3.0, "arc": 1.2, "advance": 0.5, "wave": [11, 0.9]},
+        {"move": "rueckhand", "time": [0.18, 0.11, 0.25], "damage": 16, "range": 3.0, "arc": 1.2, "advance": 0.5, "wave": [11, 0.9]},
+        {"move": "spalter", "time": [0.33, 0.12, 0.36], "damage": 24, "range": 3.3, "arc": 0.9, "advance": 1.0, "wave": [12, 1.5], "triggers": [{"on": "effect", "effect": "burst", "damage": 8, "radius": 3.4, "knockback": 2.6}]}
+      ]
+    },
+    "ember": {
+      "name": "Schmiedehiebe",
+      "text": "Langsam und wuchtig. Jeder Hieb setzt in Brand, der Sprunghieb laesst den Boden brennen.",
+      "steps": [
+        {"move": "aufwaertshieb", "time": [0.25, 0.12, 0.28], "damage": 19, "range": 3.1, "arc": 1.2, "advance": 0.4, "wave": [9, 1.0], "triggers": [{"on": "hit", "effect": "ignite", "burn": 2.5, "burnTime": 3}]},
+        {"move": "schraeghieb", "time": [0.26, 0.12, 0.28], "damage": 20, "range": 3.1, "arc": 1.1, "advance": 0.6, "wave": [9, 1.0], "triggers": [{"on": "hit", "effect": "ignite", "burn": 2.5, "burnTime": 3}]},
+        {"move": "sprunghieb", "time": [0.38, 0.12, 0.38], "damage": 28, "range": 3.4, "arc": 1.0, "advance": 1.8, "wave": [9, 1.6], "triggers": [{"on": "effect", "effect": "zone", "zone": {"kind": "fire", "life": 2.5, "radius": 1.8, "tick": 0.5, "damage": 2, "burn": 3, "burnTime": 2, "maxAlive": 3, "ahead": 2}}]}
+      ]
+    },
+    "oath": {
+      "name": "Eissiegel",
+      "text": "Schwertziehen aus der Ruhe: weite, stille Schnitte, die Frost bringen. Drei Frost frieren ein.",
+      "steps": [
+        {"move": "ziehhieb", "time": [0.31, 0.1, 0.27], "damage": 27, "range": 3.4, "arc": 1.3, "advance": 1.3, "wave": [14, 1.1], "triggers": [{"on": "hit", "effect": "frost", "count": 1}]},
+        {"move": "tiefer_hieb", "time": [0.24, 0.11, 0.27], "damage": 18, "range": 3.1, "arc": 1.3, "advance": 0.3, "wave": [12, 1.0]},
+        {"move": "stich", "time": [0.27, 0.1, 0.32], "damage": 25, "range": 3.8, "arc": 0.6, "advance": 1.4, "wave": [15, 0.8], "triggers": [{"on": "hit", "effect": "frost", "count": 1}]}
+      ]
+    },
+    "wind": {
+      "name": "Sturmtanz",
+      "text": "Vier schnelle Schnitte im Vorwaertslaufen. Der Drehhieb bringt dir eine Boee.",
+      "steps": [
+        {"move": "hieb", "time": [0.14, 0.09, 0.17], "damage": 11, "range": 2.9, "arc": 1.2, "advance": 0.9, "wave": [13, 0.7]},
+        {"move": "rueckhand", "time": [0.13, 0.09, 0.17], "damage": 11, "range": 2.9, "arc": 1.2, "advance": 0.9, "wave": [13, 0.7]},
+        {"move": "aufwaertshieb", "time": [0.14, 0.09, 0.18], "damage": 12, "range": 2.9, "arc": 1.2, "advance": 0.9, "wave": [13, 0.7]},
+        {"move": "drehhieb", "time": [0.22, 0.12, 0.25], "damage": 21, "range": 3.2, "arc": 3.1, "advance": 1.2, "wave": [16, 1.3], "triggers": [{"on": "effect", "effect": "gust", "count": 1}]}
+      ]
+    },
+    "shade": {
+      "name": "Schattenschritt",
+      "text": "Tief geduckte Schnitte. Der letzte legt einen verborgenen Schnitt, der aufgeht, wenn du innehaeltst.",
+      "steps": [
+        {"move": "stich", "time": [0.2, 0.09, 0.22], "damage": 15, "range": 3.6, "arc": 0.7, "advance": 1.5, "wave": [10, 0.6]},
+        {"move": "tiefer_hieb", "time": [0.19, 0.1, 0.23], "damage": 16, "range": 3.0, "arc": 1.4, "advance": 0.4, "wave": [10, 0.9]},
+        {"move": "ziehhieb", "time": [0.31, 0.1, 0.31], "damage": 25, "range": 3.5, "arc": 1.4, "advance": 2.0, "wave": [12, 1.2], "triggers": [{"on": "hit", "effect": "sever", "damage": 9}]}
+      ]
+    },
+    "bloom": {
+      "name": "Bluetenreigen",
+      "text": "Runde, fliessende Drehungen, die alles um dich treffen. Der zweite Dreher laesst eine Bluete wachsen.",
+      "steps": [
+        {"move": "drehhieb", "time": [0.23, 0.12, 0.24], "damage": 16, "range": 3.1, "arc": 3.14, "advance": 0.4, "wave": [9, 1.0]},
+        {"move": "rueckhand", "time": [0.18, 0.11, 0.23], "damage": 15, "range": 3.0, "arc": 1.4, "advance": 0.3, "wave": [9, 0.9]},
+        {"move": "drehhieb", "time": [0.27, 0.13, 0.32], "damage": 24, "range": 3.4, "arc": 3.14, "advance": 0.6, "wave": [10, 1.4], "triggers": [{"on": "effect", "effect": "petal", "count": 1}]}
+      ]
+    }
+  },
+  "klinge": {
+    "plain": {
+      "name": "Wechselhiebe",
+      "text": "Drei schnelle Hiebe mit wechselnder Hand, dann fallen beide Klingen.",
+      "steps": [
+        {"move": "linker_hieb", "time": [0.09, 0.08, 0.14], "damage": 8, "range": 2.0, "arc": 1.0, "advance": 0.4},
+        {"move": "hieb", "time": [0.09, 0.08, 0.14], "damage": 8, "range": 2.0, "arc": 1.0, "advance": 0.4},
+        {"move": "linker_aufwaertshieb", "time": [0.09, 0.08, 0.14], "damage": 8, "range": 2.0, "arc": 1.0, "advance": 0.4},
+        {"move": "kreuzhieb", "time": [0.14, 0.11, 0.21], "damage": 20, "range": 2.2, "arc": 1.2, "advance": 0.8, "notches": 1}
+      ]
+    },
+    "storm": {
+      "name": "Blitzklingen",
+      "text": "Fuenfmal so schnell gedacht wie geschlagen: vier Stiche im Vorstossen, der letzte springt als Blitz weiter.",
+      "steps": [
+        {"move": "linker_hieb", "time": [0.08, 0.07, 0.11], "damage": 7, "range": 2.1, "arc": 1.0, "advance": 0.8},
+        {"move": "stich", "time": [0.08, 0.07, 0.11], "damage": 7, "range": 2.5, "arc": 0.7, "advance": 0.9},
+        {"move": "linker_aufwaertshieb", "time": [0.08, 0.07, 0.12], "damage": 7, "range": 2.1, "arc": 1.0, "advance": 0.8},
+        {"move": "doppelstich", "time": [0.13, 0.09, 0.19], "damage": 16, "range": 2.7, "arc": 0.8, "advance": 1.6, "notches": 1, "triggers": [{"on": "hit", "effect": "chain", "count": 2, "damage": 5, "radius": 6}]}
+      ]
+    },
+    "venom": {
+      "name": "Schlangenbiss",
+      "text": "Niedrige, schleichende Schnitte. Jeder zweite Treffer vergiftet.",
+      "steps": [
+        {"move": "tiefer_hieb", "time": [0.11, 0.08, 0.15], "damage": 8, "range": 2.1, "arc": 1.1, "advance": 0.3},
+        {"move": "linker_aufwaertshieb", "time": [0.1, 0.08, 0.15], "damage": 8, "range": 2.1, "arc": 1.1, "advance": 0.4, "triggers": [{"on": "hit", "effect": "venom", "count": 1}]},
+        {"move": "tiefer_hieb", "time": [0.11, 0.08, 0.15], "damage": 8, "range": 2.1, "arc": 1.1, "advance": 0.3},
+        {"move": "doppelstich", "time": [0.16, 0.1, 0.24], "damage": 20, "range": 2.4, "arc": 0.8, "advance": 0.8, "notches": 1, "triggers": [{"on": "hit", "effect": "venom", "count": 2}]}
+      ]
+    },
+    "steam": {
+      "name": "Kolbenfaeuste",
+      "text": "Kurze, harte Schlaege. Der Kreuzhieb baut Druck auf und stoesst zurueck.",
+      "steps": [
+        {"move": "hieb", "time": [0.12, 0.08, 0.15], "damage": 9, "range": 2.1, "arc": 1.0, "advance": 0.4},
+        {"move": "linker_hieb", "time": [0.12, 0.08, 0.15], "damage": 9, "range": 2.1, "arc": 1.0, "advance": 0.4},
+        {"move": "kreuzhieb", "time": [0.19, 0.11, 0.25], "damage": 21, "range": 2.4, "arc": 1.3, "advance": 0.7, "knockback": 1.4, "notches": 1, "triggers": [{"on": "effect", "effect": "pressure", "count": 1}]}
+      ]
+    },
+    "shadow": {
+      "name": "Doppelgaenger",
+      "text": "Du schlaegst weit und verschwindest halb darin. Nach dem Kreisel steht kurz dein Schatten neben dir.",
+      "steps": [
+        {"move": "stich", "time": [0.11, 0.08, 0.15], "damage": 9, "range": 2.7, "arc": 0.7, "advance": 1.3},
+        {"move": "linker_hieb", "time": [0.1, 0.08, 0.15], "damage": 8, "range": 2.2, "arc": 1.1, "advance": 0.5},
+        {"move": "schere", "time": [0.13, 0.09, 0.17], "damage": 11, "range": 2.3, "arc": 1.4, "advance": 0.5},
+        {"move": "klingenkreisel", "time": [0.18, 0.11, 0.24], "damage": 17, "range": 2.5, "arc": 3.14, "advance": 0.6, "notches": 1, "triggers": [{"on": "effect", "effect": "shade", "amount": 0.25, "radius": 3.2, "seconds": 2.5}]}
+      ]
+    },
+    "ice": {
+      "name": "Fadenzieher",
+      "text": "Weite Scherenschnitte. Jeder Abschluss setzt einen Anker, zwischen zweien spannt sich ein Eisfaden.",
+      "steps": [
+        {"move": "schere", "time": [0.13, 0.09, 0.18], "damage": 10, "range": 2.4, "arc": 1.5, "advance": 0.4},
+        {"move": "rueckhand", "time": [0.12, 0.08, 0.16], "damage": 9, "range": 2.3, "arc": 1.2, "advance": 0.4},
+        {"move": "schere", "time": [0.17, 0.1, 0.25], "damage": 19, "range": 2.6, "arc": 1.6, "advance": 1.0, "notches": 1, "triggers": [{"on": "effect", "effect": "thread", "damage": 7, "seconds": 5}]}
+      ]
+    },
+    "fire": {
+      "name": "Henkerstanz",
+      "text": "Drehende, brennende Klingen. Je weniger Leben der Gegner hat, desto heisser brennt er.",
+      "steps": [
+        {"move": "linker_aufwaertshieb", "time": [0.11, 0.08, 0.15], "damage": 9, "range": 2.1, "arc": 1.1, "advance": 0.4},
+        {"move": "drehhieb", "time": [0.15, 0.1, 0.17], "damage": 12, "range": 2.3, "arc": 3.14, "advance": 0.5},
+        {"move": "kreuzhieb", "time": [0.18, 0.11, 0.25], "damage": 22, "range": 2.4, "arc": 1.2, "advance": 1.0, "notches": 1, "triggers": [{"on": "hit", "effect": "kindle", "damage": 3, "seconds": 3, "amount": 1.0}]}
+      ]
+    }
+  },
+  "schuetze": {
+    "plain": {
+      "name": "Dampfgewehr",
+      "text": "Sechs schnelle Schuesse, dann muss das Gewehr Dampf ablassen.",
+      "shots": 6,
+      "speed": 52,
+      "steps": [
+        {"move": "schuss", "time": [0.06, 0.04, 0.24], "damage": 11, "range": 24, "arc": 0},
+        {"move": "dampf_ablassen", "time": [0, 0, 0.68], "damage": 0, "range": 0, "arc": 0}
+      ]
+    },
+    "electricity": {
+      "name": "Spulenfeuer",
+      "text": "Schnelles Feuer. Der letzte Schuss vor dem Abkuehlen springt als Blitz auf drei weitere Gegner.",
+      "shots": 8,
+      "speed": 60,
+      "steps": [
+        {"move": "schuss", "time": [0.05, 0.03, 0.19], "damage": 8, "range": 24, "arc": 0},
+        {"move": "dampf_ablassen", "time": [0, 0, 0.68], "damage": 0, "range": 0, "arc": 0},
+        {"move": "schuss_breit", "time": [0.1, 0.04, 0.26], "damage": 16, "range": 26, "arc": 0, "triggers": [{"on": "hit", "effect": "chain", "count": 3, "damage": 7, "radius": 7}]}
+      ]
+    },
+    "powder": {
+      "name": "Schrotsalve",
+      "text": "Drei Kugeln auf kurze Entfernung. Der letzte Schuss ist eine Sprengladung.",
+      "shots": 4,
+      "speed": 46,
+      "steps": [
+        {"move": "schuss_breit", "time": [0.08, 0.04, 0.36], "damage": 6, "range": 15, "arc": 0, "pellets": 3, "spread": 0.1},
+        {"move": "dampf_ablassen", "time": [0, 0, 0.62], "damage": 0, "range": 0, "arc": 0},
+        {"move": "schuss_gleitend", "time": [0.14, 0.04, 0.4], "damage": 15, "range": 18, "arc": 0, "triggers": [{"on": "hit", "effect": "burst", "damage": 11, "radius": 2.8, "knockback": 1.5}]}
+      ]
+    },
+    "technology": {
+      "name": "Zielrechner",
+      "text": "Ruhige, praezise Schuesse mit grosser Reichweite. Sie suchen ihr Ziel, der letzte durchschlaegt alles.",
+      "shots": 5,
+      "speed": 64,
+      "steps": [
+        {"move": "schuss", "time": [0.09, 0.04, 0.3], "damage": 14, "range": 32, "arc": 0, "homing": 2.5},
+        {"move": "dampf_ablassen", "time": [0, 0, 0.68], "damage": 0, "range": 0, "arc": 0},
+        {"move": "schuss_kniend", "time": [0.16, 0.04, 0.36], "damage": 26, "range": 36, "arc": 0, "pierces": 5, "homing": 2.5}
+      ]
+    },
+    "wind": {
+      "name": "Jagdlauf",
+      "text": "Schuesse aus der Drehung. Der letzte bringt dir eine Stufe auf deine Beute.",
+      "shots": 5,
+      "speed": 56,
+      "steps": [
+        {"move": "schuss", "time": [0.05, 0.04, 0.22], "damage": 10, "range": 25, "arc": 0},
+        {"move": "dampf_ablassen", "time": [0, 0, 0.68], "damage": 0, "range": 0, "arc": 0},
+        {"move": "schuss_drehung", "time": [0.18, 0.04, 0.24], "damage": 19, "range": 27, "arc": 0, "triggers": [{"on": "hit", "effect": "prey", "count": 1}]}
+      ]
+    },
+    "poison": {
+      "name": "Giftpfeile",
+      "text": "Leise Schuesse. Jeder letzte vergiftet, und der Vergiftete leidet unter jedem Schritt.",
+      "shots": 5,
+      "speed": 50,
+      "steps": [
+        {"move": "schuss", "time": [0.06, 0.04, 0.26], "damage": 11, "range": 24, "arc": 0},
+        {"move": "dampf_ablassen", "time": [0, 0, 0.68], "damage": 0, "range": 0, "arc": 0},
+        {"move": "schuss_kniend", "time": [0.12, 0.04, 0.3], "damage": 15, "range": 28, "arc": 0, "triggers": [{"on": "hit", "effect": "toxin", "damage": 1, "amount": 1, "seconds": 4}]}
+      ]
+    },
+    "earth": {
+      "name": "Gesteinsbrecher",
+      "text": "Schwere Kugeln mit Wucht. Der letzte Schuss erschuettert sein Ziel.",
+      "shots": 4,
+      "speed": 44,
+      "steps": [
+        {"move": "schuss_breit", "time": [0.1, 0.05, 0.36], "damage": 17, "range": 22, "arc": 0, "knockback": 0.5},
+        {"move": "dampf_ablassen", "time": [0, 0, 0.68], "damage": 0, "range": 0, "arc": 0},
+        {"move": "schuss_gleitend", "time": [0.17, 0.05, 0.42], "damage": 28, "range": 24, "arc": 0, "knockback": 1.6, "triggers": [{"on": "hit", "effect": "shake", "seconds": 4, "damage": 14, "radius": 2.6}]}
+      ]
+    }
+  },
+  "bollwerk": {
+    "plain": {
+      "name": "Schild und Saebel",
+      "text": "Zwei Hiebe und ein Stoss mit dem Schild.",
+      "steps": [
+        {"move": "hieb", "time": [0.19, 0.11, 0.24], "damage": 13, "range": 2.4, "arc": 1.1, "advance": 0.3, "threat": 1.5},
+        {"move": "rueckhand", "time": [0.17, 0.11, 0.24], "damage": 13, "range": 2.4, "arc": 1.1, "advance": 0.3, "threat": 1.5},
+        {"move": "schildstoss", "time": [0.22, 0.1, 0.3], "damage": 10, "range": 1.9, "arc": 0.8, "advance": 0.8, "knockback": 1.6, "threat": 2.5}
+      ]
+    },
+    "flow": {
+      "name": "Bebenschlag",
+      "text": "Zwei Hiebe, dann kracht der Schild in den Boden und laesst ihn beben.",
+      "steps": [
+        {"move": "hieb", "time": [0.19, 0.11, 0.23], "damage": 13, "range": 2.4, "arc": 1.1, "advance": 0.3, "threat": 1.5},
+        {"move": "aufwaertshieb", "time": [0.18, 0.11, 0.24], "damage": 13, "range": 2.4, "arc": 1.1, "advance": 0.3, "threat": 1.5},
+        {"move": "schildschlag", "time": [0.3, 0.11, 0.36], "damage": 14, "range": 2.4, "arc": 1.4, "advance": 0.6, "threat": 2.5, "triggers": [{"on": "effect", "effect": "burst", "damage": 9, "radius": 3.6, "slow": 0.25, "slowTime": 1.5}]}
+      ]
+    },
+    "ember": {
+      "name": "Ambosshiebe",
+      "text": "Schwere Hiebe wie am Amboss. Der Spalter setzt alles in Brand.",
+      "steps": [
+        {"move": "schraeghieb", "time": [0.22, 0.12, 0.25], "damage": 14, "range": 2.4, "arc": 1.1, "advance": 0.4, "threat": 1.5},
+        {"move": "rueckhand", "time": [0.19, 0.11, 0.24], "damage": 13, "range": 2.4, "arc": 1.1, "advance": 0.3, "threat": 1.5},
+        {"move": "spalter", "time": [0.32, 0.12, 0.36], "damage": 20, "range": 2.7, "arc": 1.0, "advance": 0.9, "threat": 2.5, "triggers": [{"on": "hit", "effect": "ignite", "burn": 1.5, "burnTime": 3}]}
+      ]
+    },
+    "oath": {
+      "name": "Lichtwacht",
+      "text": "Hieb, Rueckhand und ein Schildstoss, der dich und deine Gruppe mit Licht schuetzt.",
+      "steps": [
+        {"move": "hieb", "time": [0.18, 0.11, 0.23], "damage": 12, "range": 2.4, "arc": 1.1, "advance": 0.3, "threat": 1.5},
+        {"move": "rueckhand", "time": [0.17, 0.11, 0.23], "damage": 12, "range": 2.4, "arc": 1.1, "advance": 0.3, "threat": 1.5},
+        {"move": "schildstoss", "time": [0.22, 0.1, 0.3], "damage": 11, "range": 2.2, "arc": 0.9, "advance": 1.0, "knockback": 1.4, "threat": 2.5, "triggers": [{"on": "strike", "effect": "shield", "amount": 6, "radius": 6, "seconds": 5}]}
+      ]
+    },
+    "lightning": {
+      "name": "Funkenschlag",
+      "text": "Schneller als jeder andere Schildkampf. Der Schildhaken laedt einen Gegner auf.",
+      "steps": [
+        {"move": "stich", "time": [0.15, 0.09, 0.18], "damage": 10, "range": 2.8, "arc": 0.8, "advance": 0.8, "threat": 1.5},
+        {"move": "rueckhand", "time": [0.14, 0.09, 0.18], "damage": 10, "range": 2.4, "arc": 1.1, "advance": 0.4, "threat": 1.5},
+        {"move": "schildhaken", "time": [0.2, 0.1, 0.27], "damage": 13, "range": 2.2, "arc": 1.0, "advance": 0.8, "knockback": 0.8, "threat": 2.5, "triggers": [{"on": "hit", "effect": "polarize", "damage": 15, "radius": 7, "seconds": 5, "limit": 1}]}
+      ]
+    },
+    "water": {
+      "name": "Wellengang",
+      "text": "Weite, wiegende Hiebe. Der Drehhieb verbindet die Gegner um dich mit einem Strom.",
+      "steps": [
+        {"move": "hieb", "time": [0.19, 0.12, 0.23], "damage": 12, "range": 2.6, "arc": 1.4, "advance": 0.3, "threat": 1.5},
+        {"move": "rueckhand", "time": [0.18, 0.12, 0.23], "damage": 12, "range": 2.6, "arc": 1.4, "advance": 0.3, "threat": 1.5},
+        {"move": "drehhieb", "time": [0.26, 0.13, 0.31], "damage": 15, "range": 2.8, "arc": 3.14, "advance": 0.4, "threat": 2.5, "triggers": [{"on": "effect", "effect": "current", "radius": 4, "amount": 0.2, "seconds": 3}]}
+      ]
+    },
+    "thorns": {
+      "name": "Rankenhiebe",
+      "text": "Du bleibst in Deckung und schlaegst tief. Der Schildstoss laesst dir eine Dorne wachsen.",
+      "steps": [
+        {"move": "tiefer_hieb", "time": [0.19, 0.11, 0.24], "damage": 13, "range": 2.5, "arc": 1.3, "advance": 0.2, "threat": 1.7},
+        {"move": "aufwaertshieb", "time": [0.18, 0.11, 0.24], "damage": 13, "range": 2.4, "arc": 1.1, "advance": 0.2, "threat": 1.7},
+        {"move": "schildstoss", "time": [0.22, 0.1, 0.32], "damage": 12, "range": 2.1, "arc": 1.0, "advance": 0.7, "knockback": 1.0, "threat": 2.8, "triggers": [{"on": "strike", "effect": "thorns", "count": 1}]}
+      ]
+    }
+  },
+  "feldscher": {
+    "plain": {
+      "name": "Funkenglut",
+      "text": "Ein weiter Schwung und ein Stoss, jeder Treffer heilt den am schwersten Verletzten in der Naehe.",
+      "steps": [
+        {"move": "stabschwung", "time": [0.18, 0.12, 0.22], "damage": 12, "range": 2.9, "arc": 1.3, "advance": 0.3, "heal": 4},
+        {"move": "stabstoss", "time": [0.17, 0.1, 0.26], "damage": 14, "range": 3.2, "arc": 0.5, "advance": 0.6, "heal": 6}
+      ]
+    },
+    "blood": {
+      "name": "Aderschnitt",
+      "text": "Der Stab schlaegt wie eine Sense. Der letzte Schnitt saugt Leben ab und gibt es dem am schwersten Verletzten.",
+      "steps": [
+        {"move": "tiefer_hieb", "time": [0.17, 0.11, 0.21], "damage": 13, "range": 2.9, "arc": 1.3, "advance": 0.5},
+        {"move": "stabschwung", "time": [0.18, 0.12, 0.22], "damage": 13, "range": 2.9, "arc": 1.4, "advance": 0.4},
+        {"move": "ziehhieb", "time": [0.25, 0.11, 0.29], "damage": 19, "range": 3.2, "arc": 1.4, "advance": 1.0, "triggers": [{"on": "strike", "effect": "drain", "damage": 6, "amount": 0.5, "radius": 3.4}]}
+      ]
+    },
+    "holy": {
+      "name": "Lichtsegen",
+      "text": "Zwei Schwuenge, dann hebst du die Laterne: Licht heilt deine Gruppe und blendet die Gegner.",
+      "steps": [
+        {"move": "stabschwung", "time": [0.18, 0.12, 0.22], "damage": 12, "range": 2.9, "arc": 1.3, "advance": 0.3, "heal": 4},
+        {"move": "stabstoss", "time": [0.17, 0.1, 0.24], "damage": 13, "range": 3.2, "arc": 0.6, "advance": 0.6, "heal": 4},
+        {"move": "stabheben", "time": [0.26, 0.12, 0.32], "damage": 10, "range": 3.2, "arc": 3.14, "advance": 0.1, "triggers": [{"on": "effect", "effect": "mend", "heal": 6, "radius": 7}, {"on": "hit", "effect": "dazzle", "amount": 0.15, "seconds": 2.5}]}
+      ]
+    },
+    "tech": {
+      "name": "Kurzschluss",
+      "text": "Praezise Stoesse. Der dritte entlaedt sich auf zwei weitere Gegner.",
+      "steps": [
+        {"move": "stabstoss", "time": [0.15, 0.09, 0.19], "damage": 11, "range": 3.3, "arc": 0.5, "advance": 0.6, "heal": 4},
+        {"move": "stabstoss", "time": [0.15, 0.09, 0.19], "damage": 11, "range": 3.3, "arc": 0.5, "advance": 0.6, "heal": 4},
+        {"move": "stabschlag", "time": [0.24, 0.11, 0.29], "damage": 15, "range": 3.0, "arc": 1.2, "advance": 0.5, "heal": 6, "triggers": [{"on": "hit", "effect": "chain", "count": 2, "damage": 8, "radius": 7}]}
+      ]
+    },
+    "water": {
+      "name": "Wellenschlag",
+      "text": "Weite Kreise mit dem Stab. Der letzte holt ein wenig des eben verlorenen Lebens zurueck.",
+      "steps": [
+        {"move": "stabschwung", "time": [0.19, 0.12, 0.22], "damage": 12, "range": 3.1, "arc": 1.5, "advance": 0.3, "heal": 3},
+        {"move": "rueckhand", "time": [0.18, 0.12, 0.22], "damage": 12, "range": 3.1, "arc": 1.5, "advance": 0.3, "heal": 3},
+        {"move": "stabkreisel", "time": [0.25, 0.13, 0.29], "damage": 15, "range": 3.2, "arc": 3.14, "advance": 0.4, "triggers": [{"on": "effect", "effect": "tide", "radius": 7, "amount": 0.12, "damage": 4}]}
+      ]
+    },
+    "nature": {
+      "name": "Saatstoss",
+      "text": "Du stoesst den Stab in die Erde. Beim dritten Schlag befaellt eine Spore den Gegner.",
+      "steps": [
+        {"move": "aufwaertshieb", "time": [0.17, 0.11, 0.22], "damage": 12, "range": 2.9, "arc": 1.2, "advance": 0.4, "heal": 4},
+        {"move": "stabschwung", "time": [0.18, 0.12, 0.22], "damage": 12, "range": 2.9, "arc": 1.3, "advance": 0.3, "heal": 4},
+        {"move": "stabschlag", "time": [0.27, 0.11, 0.31], "damage": 16, "range": 3.1, "arc": 1.4, "advance": 0.5, "triggers": [{"on": "hit", "effect": "spore", "damage": 3, "seconds": 4, "count": 1, "radius": 6, "limit": 1, "zone": {"kind": "mushroom", "life": 10, "radius": 1.4, "heal": 14}}]}
+      ]
+    },
+    "wind": {
+      "name": "Windreigen",
+      "text": "Leicht und immer in Bewegung. Nach dem Kreisel lauft ihr alle schneller.",
+      "steps": [
+        {"move": "stabschwung", "time": [0.14, 0.1, 0.17], "damage": 10, "range": 2.9, "arc": 1.3, "advance": 0.8, "heal": 3},
+        {"move": "rueckhand", "time": [0.13, 0.1, 0.17], "damage": 10, "range": 2.9, "arc": 1.3, "advance": 0.8, "heal": 3},
+        {"move": "stabkreisel", "time": [0.21, 0.12, 0.25], "damage": 14, "range": 3.2, "arc": 3.14, "advance": 1.0, "heal": 4, "knockback": 0.8, "triggers": [{"on": "effect", "effect": "haste", "amount": 0.12, "seconds": 2, "radius": 7}]}
+      ]
+    }
+  }
+}

@@ -150,18 +150,8 @@ SwingClip swordSwing(const CharacterState& s) {
     return {"attack_heavy", false};
 }
 
-SwingClip swingClipOf(const CharacterState& s) {
-    const int step = s.attackStep;
-    switch (s.attackStyle) {
-        case AttackStyle::Sword: return swordSwing(s);
-        case AttackStyle::SabreShield: return {step == 0 ? "attack_a" : step == 1 ? "attack_b" : "shield_bash", false};
-        case AttackStyle::GreatKatana: return {step == 1 ? "attack_b" : "attack_a", false};
-        case AttackStyle::DualCleaver: return {step >= 3 ? "attack_heavy" : "attack_a", step == 0 || step == 2};
-        case AttackStyle::LanternStaff:
-        case AttackStyle::Rifle: return {};
-    }
-    return {};
-}
+/** Blows that draw a figure of their own (attack_moves.hpp) need no clip. */
+SwingClip swingClipOf(const CharacterState& s) { return s.attackStyle == AttackStyle::Sword ? swordSwing(s) : SwingClip{}; }
 
 float integratedSmoothstep(float x) {
     if (x <= 0) return 0;

@@ -222,9 +222,9 @@ void StreetBlows::read(const WorldSim& world, float dt, std::vector<Blow>& out) 
                 if (!attacker) break;
                 Swing swing{e.attacker, SWING_WAIT, SWING_REACH, SWING_ANGLE};
                 if (attacker->slot >= 0) {
-                    const BasicAttack& attack = basicAttack(e.style);
+                    const BasicAttack& attack = basicAttack(e.style, e.form);
                     const AttackStep& step = attack.step[std::min<size_t>(e.step, attack.step.size() - 1)];
-                    if (attack.projectile && e.step == 0) break;
+                    if (attack.projectile) break;
                     swing.wait = std::max(0.0f, animStrikeTime(attacker->anim)), swing.reach = step.range, swing.halfAngle = step.arc;
                 }
                 swings_.push_back(swing);

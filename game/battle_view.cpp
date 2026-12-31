@@ -76,7 +76,7 @@ void Game::addShade(const Actor& hero) {
     float next = 0;
     for (const ShadeEcho& echo : hero.fx.echoes)
         if (echo.left > 0 && (next <= 0 || echo.left < next)) next = echo.left;
-    if (next > 0) body.anim.action = Action::Attack1, body.anim.attackStyle = hero.anim.attackStyle, body.anim.attackStep = 0, body.anim.actionTime = std::max(0.0f, BLOW_SECONDS - next);
+    if (next > 0) body.anim.action = Action::Attack1, body.anim.attackStyle = hero.anim.attackStyle, body.anim.attackForm = hero.anim.attackForm, body.anim.attackStep = 0, body.anim.actionTime = std::max(0.0f, BLOW_SECONDS - next);
     const size_t first = dynamic_.size();
     addCharacter(body, lookOf(body));
     for (size_t i = first; i < dynamic_.size(); ++i) {
@@ -293,10 +293,19 @@ void Game::addStrokes(float dt) {
 }
 
 void Game::smearHero(const Actor& hero, float actionTime, const Skeleton& skeleton, std::vector<Mat4>& world) const {
-    constexpr float ARM_STRETCH = 0.32f, BODY_STRETCH = 0.2f, HANDS_TOGETHER = 0.75f;
+    constexpr float ARM_STRETCH = 0.32f, BODY_STRETCH = 0.2f, HEIGHT_STRETCH = 0.09f, HANDS_TOGETHER = 0.75f;
     if (!drama_.stretchesPoses() || !dramatic(hero)) return;
     const HumanoidRig& rig = humanoidRig();
-    if (const float smear = smearAt(actionTime, animStrikeTime(hero.anim)); smear > 0) {
+    const bool swings = animStrikeTime(hero.anim) >= 0;
+    const AttackStep blow = swings ? basicAttack(hero.anim.attackStyle, hero.anim.attackForm).at(hero.anim.attackStep) : AttackStep{};
+    const bool figure = blow.move != AttackMove::None && blow.move != AttackMove::Vent;
+    const SwingStretch drawn = figure ? swingStretch(blow.move, actionTime, swingBeats(blow)) : SwingStretch{};
+    if (std::abs(drawn.body) > 0.01f) {
+        const Mat4 stretch = stretchAlong(hero.anim.pos, {0, 1, 0}, 1 + HEIGHT_STRETCH * drawn.body);
+        for (Mat4& bone : world) bone = stretch * bone;
+    }
+    if (shootsWith(blow.move)) return;
+    if (const float smear = figure ? drawn.limb : smearAt(actionTime, animStrikeTime(hero.anim)); smear > 0) {
         const size_t main = size_t(swingHand_);
         const Vec3 shoulder = world[size_t(rig.upperArm[main])].transformPoint({0, 0, 0}), hand = world[size_t(rig.hand[main])].transformPoint({0, 0, 0});
         const Vec3 other = world[size_t(rig.hand[1 - main])].transformPoint({0, 0, 0});

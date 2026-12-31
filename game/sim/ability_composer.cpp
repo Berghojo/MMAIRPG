@@ -61,6 +61,8 @@ void addMarker(SkillDef& def, const AbilityMarker& marker) {
 
 bool hasFixedMoment(TriggerEvent on) { return on == TriggerEvent::Start || on == TriggerEvent::Effect || on == TriggerEvent::StageEnd || on == TriggerEvent::Finale; }
 
+}
+
 AbilityVfx pictureOf(const AbilityTrigger& t) {
     if (t.vfx != AbilityVfx::None) return t.vfx;
     switch (t.effect) {
@@ -131,6 +133,7 @@ AbilityVfx pictureOf(const AbilityTrigger& t) {
     return AbilityVfx::None;
 }
 
+namespace {
 float lastMoment(const SkillDef& def) {
     float last = lastMovement(def);
     for (int i = 0; i < def.markerCount; ++i) last = std::max(last, def.markers[size_t(i)].time);

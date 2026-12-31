@@ -55,77 +55,50 @@ AttackStep step(float windup, float active, float recovery, float damage, float 
     return s;
 }
 
-// Basic attacks (left mouse). Damage is before the class multiplier (Bollwerk 0.8, Feldscher 0.6, Klinge 1.15,
-// Schuetze 1.1); see README "Grundangriffe" for the resulting cycle damage per second.
-std::array<BasicAttack, 6> makeAttacks() {
-    std::array<BasicAttack, 6> b{};
-    {
-        BasicAttack& a = b[size_t(AttackStyle::SabreShield)];
-        a.style = AttackStyle::SabreShield;
-        a.steps = 3;
-        a.step[0] = step(0.19f, 0.11f, 0.24f, 13, 2.4f, 1.1f);
-        a.step[1] = step(0.17f, 0.11f, 0.24f, 13, 2.4f, 1.1f);
-        a.step[2] = step(0.22f, 0.10f, 0.30f, 10, 1.9f, 0.8f);
-        a.step[0].threat = a.step[1].threat = 1.5f;
-        a.step[2].threat = 2.5f;
-        a.step[2].knockback = 1.6f;
-    }
-    {
-        BasicAttack& a = b[size_t(AttackStyle::LanternStaff)];
-        a.style = AttackStyle::LanternStaff;
-        a.steps = 2;
-        a.step[0] = step(0.18f, 0.12f, 0.22f, 12, 2.9f, 1.3f);
-        a.step[1] = step(0.17f, 0.10f, 0.26f, 14, 3.2f, 0.5f);
-        a.step[0].heal = 4;
-        a.step[1].heal = 6;
-    }
-    {
-        BasicAttack& a = b[size_t(AttackStyle::DualCleaver)];
-        a.style = AttackStyle::DualCleaver;
-        a.steps = 4;
-        for (int k = 0; k < 3; ++k) a.step[size_t(k)] = step(0.09f, 0.08f, 0.14f, 8, 2.0f, 1.0f);
-        a.step[3] = step(0.14f, 0.11f, 0.21f, 20, 2.2f, 1.2f);
-        a.step[3].notches = 1;
-    }
-    {
-        BasicAttack& a = b[size_t(AttackStyle::Rifle)];
-        a.style = AttackStyle::Rifle;
-        a.steps = 1;
-        a.projectile = true;
-        a.projectileSpeed = 52;
-        a.step[0] = step(0.06f, 0.04f, 0.24f, 11, 24.0f, 0.0f);
-        a.step[0].stagger = false;
-        a.step[1] = step(0.0f, 0.0f, 0.68f, 0, 0, 0);
-    }
-    {
-        BasicAttack& a = b[size_t(AttackStyle::GreatKatana)];
-        a.style = AttackStyle::GreatKatana;
-        a.steps = 3;
-        a.step[0] = step(0.22f, 0.12f, 0.24f, 17, 3.0f, 1.2f);
-        a.step[1] = step(0.22f, 0.12f, 0.26f, 17, 3.0f, 1.2f);
-        a.step[2] = step(0.34f, 0.13f, 0.36f, 30, 3.2f, 0.8f);
-        a.projectileSpeed = 26;
-        for (int k = 0; k < 3; ++k) a.step[size_t(k)].waveRange = 13, a.step[size_t(k)].waveWidth = k < 2 ? 0.9f : 1.4f;
+using AttackForms = std::array<BasicAttack, ATTACK_FORMS>;
+
+std::array<AttackForms, 6> makeAttacks() {
+    std::array<AttackForms, 6> all{};
+    const AbilityLibrary& library = abilityLibrary();
+    for (int c = 0; c < int(ClassId::Count); ++c) {
+        const AttackStyle style = classDef(ClassId(c)).attackStyle;
+        AttackForms& forms = all[size_t(style)];
+        forms = library.attacks[size_t(c)];
+        for (BasicAttack& form : forms) form.style = style;
     }
     {  // Sword: the classic combo (enemies, guards); mirrors actionDuration / inHitWindow in character.cpp
-        BasicAttack& a = b[size_t(AttackStyle::Sword)];
+        BasicAttack& a = all[size_t(AttackStyle::Sword)][PLAIN_FORM];
         a.style = AttackStyle::Sword;
         a.steps = 3;
         a.step[0] = a.step[1] = step(0.186f, 0.124f, 0.31f, 14, 2.3f, 1.25f);
         a.step[2] = step(0.378f, 0.144f, 0.378f, 26, 2.3f, 1.25f);
+        all[size_t(AttackStyle::Sword)].fill(BasicAttack(a));
     }
-    return b;
+    return all;
 }
 }  // namespace
 
-const BasicAttack& basicAttack(AttackStyle s) {
+const BasicAttack& basicAttack(AttackStyle s, int form) {
     static const auto attacks = makeAttacks();
-    return attacks[std::min(size_t(s), attacks.size() - 1)];
+    return attacks[std::min(size_t(s), attacks.size() - 1)][size_t(std::clamp(form, 0, ATTACK_FORMS - 1))];
 }
 
-float attackStepDuration(AttackStyle style, int step) {
-    const BasicAttack& a = basicAttack(style);
-    return a.step[size_t(std::clamp(step, 0, 3))].duration();
+SwingBeats swingBeats(const AttackStep& step) {
+    constexpr float FOLLOWS = 0.35f;
+    return {step.windup, step.windup + 0.5f * step.active, step.windup + step.active + FOLLOWS * step.recovery, step.duration()};
+}
+
+float attackStepDuration(AttackStyle style, int step, int form) { return basicAttack(style, form).at(step).duration(); }
+
+int attackFormOf(const std::array<AbilityBuild, SKILL_SLOTS>& builds) {
+    int form = PLAIN_FORM, most = 0;
+    for (int path = 0; path < EVOLUTION_DIRECTIONS; ++path) {
+        int owned = 0;
+        for (const AbilityBuild& build : builds)
+            for (int node = path * NODES_PER_DIRECTION; node < (path + 1) * NODES_PER_DIRECTION; ++node) owned += build.has(node) ? 1 : 0;
+        if (owned > most) most = owned, form = path + 1;
+    }
+    return form;
 }
 
 const ClassDef& classDef(ClassId c) {

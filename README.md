@@ -322,7 +322,10 @@ Nahkampfschlaege bremsen beim Ausholen und Treffen.
 **Grundangriffe** (LMB, `classes.cpp` `makeAttacks`): jede Klasse hat ihre eigene Waffe statt der gemeinsamen
 3er-Schwertcombo. Gehaltener (oder in der zweiten Haelfte der Erholung gedrueckter) Angriff kettet den naechsten
 Schritt, ohne die Erholung abzuwarten; im Nahkampf bremst Ausholen und Treffen die Laufgeschwindigkeit auf 60 %. Gegner,
-Wachen und Figuren ohne Klasse behalten das Schwert (`AttackStyle::Sword`).
+Wachen und Figuren ohne Klasse behalten das Schwert (`AttackStyle::Sword`). Jeder Schlag ist eine Figur des ganzen Koerpers (Ausholen, kurzes Halten, Hieb in
+wenigen Bildern, Nachschwung) und traegt den Nahkaempfer ein Stueck nach vorn; beim eigenen Helden dehnen sich Arm und Koerper dabei fuer
+wenige Bilder. Jeder der sechs Pfade einer Klasse hat eine eigene Form mit eigener Wirkung, siehe [docs/FAEHIGKEITEN.md](docs/FAEHIGKEITEN.md).
+Die Tabelle zeigt die schlichte Form ohne Pfad.
 
 | Klasse | Waffe | Schritte (Ausholen/Treffer/Erholung in s) | Schaden | Besonderes | Zyklus-DPS* |
 |---|---|---|---|---|---|

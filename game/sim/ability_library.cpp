@@ -12,6 +12,7 @@
 
 #include "game/content/asset_paths.hpp"
 #include "game/content/json_reader.hpp"
+#include "game/sim/ability_composer.hpp"
 #include "game/sim/classes.hpp"
 
 namespace game {
@@ -722,6 +723,105 @@ void readBalance(const JsonReader& in, EvolutionBalance& b) {
     }
 }
 
+/** The triggers of one blow, dressed as a small ability of the path so that everything which answers to triggers knows them. */
+std::unique_ptr<AbilityDefinition> readCarrier(const JsonReader& in, const AbilityDefinition& kin, const std::string& id, int path, int& newcomers) {
+    constexpr float FULL_THEME = 1.0f;
+    auto carrier = std::make_unique<AbilityDefinition>();
+    carrier->id = id, carrier->name = kin.directions[size_t(path)].name;
+    carrier->classIndex = kin.classIndex, carrier->slot = BASIC_SLOT, carrier->paths = kin.paths;
+    SkillDef& s = carrier->base;
+    s.id = abilityIdOf(id, newcomers), s.look = kin.base.look;
+    s.key = carrier->id.c_str(), s.name = carrier->name.c_str();
+    s.damage = 0;
+    for (int d = 0; d < kin.paths; ++d) s.evolution.colour[size_t(d)] = kin.directions[size_t(d)].colour;
+    s.evolution.theme[size_t(path)] = FULL_THEME, s.evolution.blend = kin.directions[size_t(path)].colour, s.evolution.strength = FULL_THEME;
+    for (const JsonReader& t : in.list("triggers")) {
+        if (s.triggerCount >= MAX_TRIGGERS) break;
+        AbilityTrigger own = readTrigger(t);
+        const bool known = own.on == TriggerEvent::Hit || own.on == TriggerEvent::Effect || own.on == TriggerEvent::Strike;
+        if (!known) t.complain("ein Grundangriff kennt nur 'effect', 'strike' und 'hit'");
+        own.source = path, own.vfx = pictureOf(own);
+        if (t.has("zone") && s.zoneCount < MAX_EXTRA_ZONES) own.zone = s.zoneCount, s.zones[size_t(s.zoneCount++)] = readZone(t.child("zone"));
+        s.burns = s.burns || own.burn > 0;
+        s.triggers[size_t(s.triggerCount++)] = own;
+    }
+    return carrier;
+}
+
+AttackStep readAttackStep(const JsonReader& in) {
+    constexpr float LONGEST_PHASE = 1.5f;
+    refuseUnknownKeys(in, {"move", "time", "damage", "range", "arc", "advance", "wave", "heal", "knockback", "threat", "notches", "pellets", "spread", "homing", "pierces", "triggers"});
+    AttackStep s;
+    if (const std::string move = in.text("move", true); !parseAttackMove(move, s.move)) in.complain("unbekannte Bewegung '" + move + "'");
+    const JsonVal* time = in.json().get("time");
+    if (time && time->arr.size() == 3) s.windup = time->arr[0].asFloat(), s.active = time->arr[1].asFloat(), s.recovery = time->arr[2].asFloat();
+    else in.complain("'time' braucht Ausholen, Treffen und Ausklang");
+    if (s.windup < 0 || s.active < 0 || s.recovery <= 0 || s.duration() > LONGEST_PHASE) in.complain("'time' ist ungueltig");
+    in.number("damage", s.damage, 0, LARGEST, true);
+    in.number("range", s.range, 0, 60, true);
+    in.number("arc", s.arc, 0, FULL_CIRCLE_CONE, true);
+    in.number("advance", s.advance, 0, 3);
+    in.number("heal", s.heal, 0, LARGEST);
+    in.number("knockback", s.knockback, 0, 8);
+    in.number("threat", s.threat, 0, 10);
+    in.whole("notches", s.notches, 0, 5);
+    in.whole("pellets", s.pellets, 1, 9);
+    in.number("spread", s.spread, 0, 0.5f, s.pellets > 1);
+    in.number("homing", s.homing, 0, 10);
+    in.whole("pierces", s.pierces, 0, 20);
+    if (const JsonVal* wave = in.json().get("wave"); wave && wave->arr.size() == 2) s.waveRange = wave->arr[0].asFloat(), s.waveWidth = wave->arr[1].asFloat();
+    s.stagger = !shootsWith(s.move);
+    return s;
+}
+
+BasicAttack readAttack(const JsonReader& in, const AbilityDefinition& kin, const std::string& id, int path, AbilityLibrary& library, int& newcomers) {
+    constexpr float WAVE_SPEED = 26, SHOT_SPEED = 52;
+    refuseUnknownKeys(in, {"name", "text", "shots", "speed", "steps"});
+    BasicAttack a;
+    a.name = in.text("name", true), a.text = in.text("text", true);
+    const std::vector<JsonReader> steps = in.list("steps");
+    if (steps.empty() || steps.size() > a.step.size()) in.complain("braucht einen bis vier Schritte");
+    a.steps = uint8_t(std::min(steps.size(), a.step.size()));
+    for (size_t k = 0; k < size_t(a.steps); ++k) {
+        a.step[k] = readAttackStep(steps[k]);
+        if (!steps[k].has("triggers")) continue;
+        if (path < 0) {
+            steps[k].complain("die Grundform hat keine Ausloeser");
+            continue;
+        }
+        library.carriers.push_back(readCarrier(steps[k], kin, id + "." + std::to_string(k + 1), path, newcomers));
+        a.step[k].carrier = library.carriers.back()->base.id;
+    }
+    a.projectile = shootsWith(a.step[RIFLE_SHOT].move);
+    a.projectileSpeed = a.projectile ? SHOT_SPEED : WAVE_SPEED;
+    in.number("speed", a.projectileSpeed, 10, 200);
+    in.whole("shots", a.heatShots, 2, 20, a.projectile);
+    if (a.projectile && (a.steps <= RIFLE_VENT || a.step[RIFLE_VENT].move != AttackMove::Vent)) in.complain("ein Gewehr braucht nach dem Schuss den Schritt 'dampf_ablassen'");
+    if (a.projectile) a.steps = 1;
+    return a;
+}
+
+void readAttacks(const JsonReader& root, AbilityLibrary& library, int& newcomers) {
+    for (int c = 0; c < int(ClassId::Count); ++c) {
+        const auto kin = std::find_if(library.abilities.begin(), library.abilities.end(), [&](const auto& a) { return a->classIndex == c; });
+        if (kin == library.abilities.end()) continue;
+        const std::string cls = CLASS_FILES[c];
+        if (!root.has(cls.c_str())) {
+            root.complain("Grundangriffe fuer '" + cls + "' fehlen");
+            continue;
+        }
+        const JsonReader forms = root.child(cls.c_str());
+        std::set<std::string> known{"plain"};
+        for (int form = PLAIN_FORM; form <= (*kin)->paths; ++form) {
+            const std::string path = form == PLAIN_FORM ? "plain" : (*kin)->directions[size_t(form - 1)].id;
+            known.insert(path);
+            if (forms.has(path.c_str())) library.attacks[size_t(c)][size_t(form)] = readAttack(forms.child(path.c_str()), **kin, cls + "." + path, form - 1, library, newcomers);
+            else forms.complain("der Grundangriff '" + path + "' fehlt");
+        }
+        refuseUnknownKeys(forms, known);
+    }
+}
+
 void refuseDuplicates(const AbilityLibrary& library, std::vector<std::string>& problems) {
     std::set<std::string> ids;
     for (const auto& a : library.abilities) {
@@ -787,8 +887,11 @@ int abilityStatIndex(const std::string& name) {
 }
 
 const AbilityDefinition* AbilityLibrary::find(AbilityId id) const {
-    const auto found = std::find_if(abilities.begin(), abilities.end(), [&](const auto& a) { return a->base.id == id; });
-    return found == abilities.end() ? nullptr : found->get();
+    for (const auto* all : {&abilities, &carriers}) {
+        const auto found = std::find_if(all->begin(), all->end(), [&](const auto& a) { return a->base.id == id; });
+        if (found != all->end()) return found->get();
+    }
+    return nullptr;
 }
 
 const AbilityDefinition* AbilityLibrary::find(const std::string& id) const {
@@ -818,6 +921,8 @@ AbilityLibrary loadAbilityLibrary(const std::string& directory, std::vector<std:
         if (abilities.size() != size_t(SKILL_SLOTS)) root.complain("eine Klasse braucht genau fuenf Faehigkeiten");
         for (size_t k = 0; k < std::min(abilities.size(), size_t(SKILL_SLOTS)); ++k) library.abilities.push_back(readAbility(abilities[k], c, int(k), boosts, library.balance, newcomers));
     }
+    const std::string attackPath = directory + "/attacks.json";
+    if (JsonVal attacks; parseFile(attackPath, library, attacks, problems)) readAttacks(JsonReader(attacks, attackPath, problems), library, newcomers);
     refuseDuplicates(library, problems);
     return library;
 }

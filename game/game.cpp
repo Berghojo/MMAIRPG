@@ -442,6 +442,7 @@ bool Game::isShowcaseFigure(const Actor& a) { return a.id <= SHOWCASE_ID && a.id
 
 namespace {
 /** The ability behind an evolved effect; armour lent to another class keeps answering with its own. */
+bool namesAbility(const CombatEvent& e) { return e.ability != AbilityId::None || (e.skill >= 0 && e.skill < SKILL_SLOTS); }
 const SkillDef& evolvedFrom(const CombatEvent& e, const Actor& by) { return abilityDef(e.ability != AbilityId::None ? e.ability : classDef(by.cls).skills[size_t(e.skill)].id, e.build); }
 }  // namespace
 
@@ -466,7 +467,7 @@ int heldSkillKey(const mm::Input& in) {
 }
 
 float shotThickness(const Projectile& shot) { return shot.charge > 0 ? 1.0f + (abilityDef(shot.ability, shot.build).charge.size - 1.0f) * shot.charge : 1.0f; }
-const SkillDef& waveLook(const Projectile& wave) { return wave.skill >= 0 ? abilityDef(wave.ability, wave.build) : abilityDef(AbilityId::GreatArc); }
+const SkillDef& waveLook(const Projectile& wave) { return wave.ability != AbilityId::None ? abilityDef(wave.ability, wave.build) : abilityDef(AbilityId::GreatArc); }
 
 constexpr Archetype CLASS_LINEUP[] = {Archetype::Hero,    Archetype::Gunslinger, Archetype::Vanguard, Archetype::Shieldmaiden,
                                       Archetype::Surgeon, Archetype::Mender,     Archetype::Reaver,   Archetype::Striker,
@@ -1273,7 +1274,7 @@ void Game::updateAudio(float dt) {
         switch (e.type) {
             case CombatEvent::Swing: {  // the weapon through air (game/sim/sound_cues.hpp swingCue)
                 if (att && e.attacker == playerId) wallBlow_.left = std::max(animStrikeTime(att->anim), 0.0f) + WALL_BLOW_DELAY;
-                const SwingCue c = swingCue(e.style, e.step);
+                const SwingCue c = swingCue(e.style, e.step, e.form);
                 if (c.silent) break;
                 Vec3 at = e.where + Vec3{0, 1.2f, 0};
                 if (c.side != 0 && att) {  // the hand that swings: a little to the attacker's left or right
@@ -1290,8 +1291,8 @@ void Game::updateAudio(float dt) {
                 const float level = std::clamp(0.5f + e.damage / 40, 0.5f, 1.0f) * (ours ? 1.0f : OTHERS_GAIN);
                 // a melee basic attack in progress may change the hit: shield bash, the cleavers' double chop
                 const bool basic = att && (att->anim.action == Action::Attack1 || att->anim.action == Action::Attack2 || att->anim.action == Action::Attack3);
-                const HitCue cue = basic ? hitCue(att->anim.attackStyle, att->anim.attackStep) : HitCue::Material;
-                const bool blade = basic && cutsWithBlade(att->anim.attackStyle, att->anim.attackStep);
+                const HitCue cue = basic ? hitCue(att->anim.attackStyle, att->anim.attackStep, att->anim.attackForm) : HitCue::Material;
+                const bool blade = basic && cutsWithBlade(att->anim.attackStyle, att->anim.attackStep, att->anim.attackForm);
                 if (cue == HitCue::ShieldBash) play(Sfx::ShieldBash, e.where, std::max(level, 0.9f));
                 else play(materialHit(struck, blade), e.where, level, hitPitch(struck.scale));
                 if (e.attacker == playerId) wallBlow_.left = 0;
@@ -1318,7 +1319,7 @@ void Game::updateAudio(float dt) {
                 constexpr float MIGHTY_GAIN = 0.9f;
                 Sfx sfx;
                 float gain = 0;
-                if (!att || e.skill < 0 || e.skill >= SKILL_SLOTS || !evolvedSound(evolvedFrom(e, *att), e.step, sfx, gain, e.type == CombatEvent::EchoBlast)) break;
+                if (!att || !namesAbility(e) || !evolvedSound(evolvedFrom(e, *att), e.step, sfx, gain, e.type == CombatEvent::EchoBlast)) break;
                 play(sfx, e.where, gain, 1.0f, 45, gain >= MIGHTY_GAIN ? 4 : 1);
                 if (sfx == Sfx::ParryWave) shoutAfterParry(*att);
                 break;
@@ -2239,7 +2240,7 @@ void Game::spawnEffects() {
             case CombatEvent::Evolved:
             case CombatEvent::EchoBlast: {
                 const Actor* a = shown.find(e.attacker);
-                if (!a || !showsMagic(*a) || e.skill < 0 || e.skill >= SKILL_SLOTS) break;
+                if (!a || !showsMagic(*a) || !namesAbility(e)) break;
                 const SkillDef& sk = evolvedFrom(e, *a);
                 if (e.step >= sk.triggerCount) break;
                 EffectAnchor anchor;
@@ -2362,7 +2363,7 @@ void Game::spawnEffects() {
     }
     for (const Projectile& pr : shown.projectiles()) {
         const Actor* owner = shown.find(pr.owner);
-        const bool ability = owner && owner->slot >= 0 && pr.skill >= 0 && pr.skill < SKILL_SLOTS;
+        const bool ability = owner && owner->slot >= 0 && pr.ability != AbilityId::None;
         const Vec3 color = pr.blade() ? AbilityVisualController::palette(waveLook(pr)).ember : ability ? AbilityVisualController::palette(abilityDef(pr.ability, pr.build)).ember : Vec3{1.0f, 0.78f, 0.34f};
         sparks_.push_back({pr.pos, Vec3{pr.dir.x, 0, pr.dir.y} * -1.8f, ability ? 0.2f : 0.14f, 0, 0.05f, color, true, 0.0f});
     }
@@ -2373,7 +2374,7 @@ void Game::spawnEffects() {
             const Action act = a.anim.action;
             const bool meleeBasic = (act == Action::Attack1 || act == Action::Attack2 || act == Action::Attack3) && a.anim.attackStyle != AttackStyle::Rifle;
             if (meleeBasic && showsMagic(a)) {
-                const float sweep = a.anim.actionTime / std::max(attackStepDuration(a.anim.attackStyle, a.anim.attackStep), 0.1f);
+                const float sweep = a.anim.actionTime / std::max(attackStepDuration(a.anim.attackStyle, a.anim.attackStep, a.anim.attackForm), 0.1f);
                 const bool active = sweep > 0.22f && sweep < 0.62f;
                 if (active) {
                     const float dirSign = (a.anim.attackStep % 2 == 0) ? 1.0f : -1.0f;
@@ -3298,7 +3299,7 @@ void Game::render(float dt) {
         for (const Projectile& pr : shown.projectiles()) {
             if (length(pr.pos - cam) > 65.0f) continue;
             const Actor* owner = shown.find(pr.owner);
-            const bool fromAbility = owner && owner->slot >= 0 && pr.skill >= 0 && pr.skill < SKILL_SLOTS;
+            const bool fromAbility = owner && owner->slot >= 0 && pr.ability != AbilityId::None;
             const Vec3 col = pr.blade() ? AbilityVisualController::palette(waveLook(pr)).ember * 4.0f : fromAbility ? AbilityVisualController::palette(abilityDef(pr.ability, pr.build)).ember * 5.0f : Vec3{4.2f, 2.8f, 1.0f};
             const float rad = fromAbility ? 6.0f : 4.2f;
             renderer_->dynamicLights.push_back({pr.pos, rad, col, 0.0f});

@@ -14,6 +14,9 @@ struct ModifierTrace {
     std::vector<std::string> steps;
 };
 
+/** What a trigger looks like when its file does not say. */
+AbilityVfx pictureOf(const AbilityTrigger& trigger);
+
 struct ComposedAbility {
     const AbilityDefinition* source = nullptr;
     SkillDef def;

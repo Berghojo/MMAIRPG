@@ -28,6 +28,10 @@ enum class Action { None, Attack1, Attack2, Attack3, Dodge, Hit, Death, Cast, Sk
  * Secondary-motion state of the procedural animation (springs), advanced by stepAnimation() once per
  * sim step: deterministic from the sim state, cheap (a few dozen floats per actor).
  */
+/** Hips, feet and turn of a blow that draws a figure with the whole body. */
+enum LowerPart { LOW_DROP, LOW_LUNGE, LOW_SIDE, LOW_PITCH, LOW_SPIN, LOW_HOP, LOW_HEAD, LOW_WRIST, LOW_FOOT_FWD = LOW_WRIST + 2, LOW_FOOT_SIDE = LOW_FOOT_FWD + 2, LOW_FOOT_LIFT = LOW_FOOT_SIDE + 2, LOW_FOOT_PITCH = LOW_FOOT_LIFT + 2, LOWER_PARTS = LOW_FOOT_PITCH + 2 };
+using LowerBody = std::array<float, LOWER_PARTS>;
+
 struct AnimDynamics {
     static constexpr int POSE = 11;   // springed upper-body parameters (see character.cpp)
     bool init = false;
@@ -102,6 +106,9 @@ struct AnimDynamics {
     std::array<float, 2> clipArmW{}, clipArmWVel{};
     float airClock = 0.0f, landClock = 10.0f, landFall = 0.0f;
     FollowThrough follow;
+    LowerBody blowShown, blowLeft;   // hips and feet of the last blow, and what is left of them after it was cut short
+    float blowLeftTime = 1.0f;
+    float figureW = 0, bashW = 0, guardW = 1, freeW = 0;   // eased, so that a chained blow or a dash never cuts hard
 };
 
 struct EnemyClip;
@@ -137,6 +144,7 @@ struct CharacterState {
     const EnemyClip* clip = nullptr;
     float abilitySide = 1;  // SIM -> ANIM: +1 the ability moves to the right, -1 to the left
     uint8_t attackStep = 0;  // SIM -> ANIM: step of that attack (0-based; Klinge 3 = finisher, Rifle 1 = vent), timing attackStepDuration
+    uint8_t attackForm = 0;  // SIM -> ANIM: form of that attack (basicAttack), 0 = the plain one of the class
     mm::Vec3 lookAt;        // head look-at target (world), valid while lookW > 0
     float lookW = 0;
     AnimDynamics dyn;

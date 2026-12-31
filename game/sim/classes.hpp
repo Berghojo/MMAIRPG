@@ -1,9 +1,11 @@
 #pragma once
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <string>
 
 #include "game/sim/ability.hpp"
+#include "game/sim/attack_moves.hpp"
 
 namespace game {
 
@@ -31,8 +33,17 @@ struct AttackStep {
     float waveWidth = 0;   // half its width
     float heal = 0;        // LanternStaff "Funkenglut": heals the lowest ally in range once per hitting step
     int notches = 0;
+    AttackMove move = AttackMove::None;
+    float advance = 0;     // metres the blow carries whoever strikes it from the spot
+    int pellets = 1;       // Rifle: shots side by side, `spread` radians between them
+    float spread = 0;
+    float homing = 0;
+    int pierces = 0;
+    AbilityId carrier = AbilityId::None;  // holds the triggers of the step like an ability of its own
     float duration() const { return windup + active + recovery; }
 };
+
+constexpr int RIFLE_SHOT = 0, RIFLE_VENT = 1, RIFLE_LAST_SHOT = 2;
 
 /** A class's basic attack: `steps` steps that chain while attack is pressed inside the combo window, then wrap. */
 struct BasicAttack {
@@ -45,7 +56,15 @@ struct BasicAttack {
     float reach() const { return sendsWaves() ? step[0].waveRange : step[0].range; }
     int heatShots = 6;         // Rifle: every heatShots-th shot is followed by the vent step
     float sparkRange = 14;     // LanternStaff: metres around the healer in which the spark finds an ally
+    std::string name, text;
+    const AttackStep& at(int index) const { return step[size_t(std::clamp(index, 0, int(step.size()) - 1))]; }
+    bool lastBeforeCooling() const { return projectile && step[RIFLE_LAST_SHOT].move != AttackMove::None; }
 };
+/** Forms of a basic attack: 0 = the plain one of the class, 1.. = the one of path `form - 1` (assets/abilities/attacks.json). */
+constexpr int PLAIN_FORM = 0;
+constexpr int ATTACK_FORMS = 1 + EVOLUTION_DIRECTIONS;
+/** Triggers of basic attacks speak from a slot behind those of the abilities. */
+constexpr int BASIC_SLOT = SKILL_SLOTS;
 
 /** The five base abilities of a class, in slot order: a view on the ability library. */
 class SkillSet {
@@ -103,9 +122,12 @@ struct ClassDef {
 
 const ClassDef& classDef(ClassId c);
 /** The basic attack definition of a style (Sword: the classic combo, for reference and animation timing). */
-const BasicAttack& basicAttack(AttackStyle s);
+const BasicAttack& basicAttack(AttackStyle s, int form = PLAIN_FORM);
+SwingBeats swingBeats(const AttackStep& step);
 /** Seconds of one step of a basic attack (Rifle step 1 = the vent). Pure: the animation calls it for Attack1..3. */
-float attackStepDuration(AttackStyle style, int step);
+float attackStepDuration(AttackStyle style, int step, int form = PLAIN_FORM);
+/** The path a hero fights in even without an ability: the one with the most nodes, the plain form before the first of them. */
+int attackFormOf(const std::array<AbilityBuild, SKILL_SLOTS>& builds);
 const char* roleName(PartyRole r);
 /** "bollwerk", "Feldscher", ... (case-insensitive, "schuetze"/"schutze" both accepted); false if unknown. */
 bool parseClass(const std::string& s, ClassId& out);

@@ -162,6 +162,7 @@ void retrain(Actor& a, ClassId cls, int look) {
         a.anim.action = Action::None, a.anim.actionTime = 0;
     a.anim.attackStyle = classDef(cls).attackStyle;
     a.anim.attackStep = 0;
+    a.anim.attackForm = PLAIN_FORM;
 }
 }  // namespace
 
@@ -210,7 +211,14 @@ float heroMight(const Actor& a) {
 }
 float healingPowerOf(const Actor& a) { return classDef(a.cls).healingPower + a.boosts.share(HeroStat::HealingPower); }
 
-const SkillDef& skillOf(const Actor& a, int slot) { return abilityDef(classDef(a.cls).skills[size_t(slot)].id, a.evolution[size_t(slot)]); }
+const SkillDef& skillOf(const Actor& a, int slot) {
+    if (slot != BASIC_SLOT) return abilityDef(classDef(a.cls).skills[size_t(slot)].id, a.evolution[size_t(slot)]);
+    const BasicAttack& attack = basicAttack(classDef(a.cls).attackStyle, a.anim.attackForm);
+    AbilityId last = AbilityId::None;
+    for (const AttackStep& step : attack.step)
+        if (step.carrier != AbilityId::None) last = step.carrier;
+    return abilityDef(last);
+}
 
 const SkillDef* runningAbility(const Actor& a) {
     return a.ability.active() ? &abilityDef(classDef(a.cls).skills[size_t(a.ability.slot)].id, a.ability.build) : nullptr;
@@ -589,6 +597,7 @@ void WorldSim::projectileHit(Projectile& pr, Actor& hit) {
             layCurse(hit, pr.curse, pr.owner);
         }
         else if (hit.alive() && (pr.stun > 0 || pr.slow > 0 || pr.knockback > 0)) applyControl(pr.owner, hit, pr.stun, pr.slow, pr.slowTime, pr.knockback, pr.dir);
+        if (Actor* by = pr.ability != AbilityId::None ? find(pr.owner) : nullptr) raise(*by, TriggerEvent::Hit, {abilityDef(pr.ability), BASIC_SLOT, hit.anim.pos, pr.dir, hit.id, 0, pr.share});
         pr.hits.push_back(hit.id);
         if (pr.pierces-- <= 0) pr.left = -1;
         return;

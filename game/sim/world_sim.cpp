@@ -36,7 +36,7 @@ constexpr float AGGRO_RANGE = 15.0f;
 bool isAttack(Action a) { return a == Action::Attack1 || a == Action::Attack2 || a == Action::Attack3; }
 bool inRecovery(const CharacterState& s, const BasicAttack* ba = nullptr) {
     if (ba && isAttack(s.action)) {
-        const AttackStep& st = ba->step[std::min<size_t>(s.attackStep, 3)];
+        const AttackStep& st = ba->at(s.attackStep);
         return s.actionTime >= st.windup + st.active;
     }
     return isAttack(s.action) && s.actionTime / actionDuration(s.action) >= (s.action == Action::Attack3 ? 0.58f : 0.5f);
@@ -50,7 +50,7 @@ constexpr float COMBO_CHAIN_RECOVERY_SHARE = 0.5f;
 constexpr float SWING_MOVE_SPEED_SHARE = 0.6f;
 bool comboChainable(const CharacterState& s, const BasicAttack& ba) {
     if (!isAttack(s.action) || ba.projectile) return false;
-    const AttackStep& st = ba.step[std::min<size_t>(s.attackStep, 3)];
+    const AttackStep& st = ba.at(s.attackStep);
     return s.actionTime >= st.windup + st.active + COMBO_CHAIN_RECOVERY_SHARE * st.recovery;
 }
 void fall(CharacterState& s, float fromY, float groundY, float dt, float boostAccel = 0.0f) {
@@ -664,7 +664,7 @@ void WorldSim::heal(Actor& healer, Actor& target, float amount, float shield, fl
 const BasicAttack* WorldSim::classAttack(const Actor& a) const {
     if (!heroic(a) || a.slot < 0 || a.external) return nullptr;
     const AttackStyle st = classDef(a.cls).attackStyle;
-    return st == AttackStyle::Sword ? nullptr : &basicAttack(st);
+    return st == AttackStyle::Sword ? nullptr : &basicAttack(st, a.anim.attackForm);
 }
 
 float WorldSim::actionLength(const Actor& a) const {
@@ -672,7 +672,7 @@ float WorldSim::actionLength(const Actor& a) const {
     if (s.action == Action::Dodge) return DODGE_TIME;
     if (s.action == Action::Skill) return std::max(skillLength(s), 1e-3f);
     if (isAttack(s.action))
-        if (const BasicAttack* ba = classAttack(a)) return ba->step[std::min<size_t>(s.attackStep, 3)].duration();
+        if (const BasicAttack* ba = classAttack(a)) return ba->at(s.attackStep).duration();
     return actionDuration(s.action);
 }
 
@@ -687,42 +687,86 @@ void WorldSim::startClassStep(Actor& a, int step) {
     a.combo = step + 1;
     a.swingId++;
     a.hitThisSwing.clear();
-    a.shotFired = false;
-    if (!ba->projectile || step == 1)  // a shot announces itself with CombatEvent::Shot when it leaves the muzzle
-        events_.push_back({CombatEvent::Swing, a.id, 0, 0, s.pos, -1, ba->style, uint8_t(step)});
+    a.shotFired = a.blowRaised = false;
+    a.triggered[BASIC_SLOT] = {};
+    if (!ba->projectile || step == RIFLE_VENT)  // a shot announces itself with CombatEvent::Shot when it leaves the muzzle
+        events_.push_back({CombatEvent::Swing, a.id, 0, 0, s.pos, -1, ba->style, uint8_t(step)}), events_.back().form = s.attackForm;
+}
+
+int WorldSim::openingStep(const Actor& a, const BasicAttack& attack) const {
+    return attack.lastBeforeCooling() && a.heat + 1 >= attack.heatShots ? RIFLE_LAST_SHOT : 0;
+}
+
+/** Metres per second a blow carries its fighter: less right before an enemy, and a fighter at range only steps up to somebody close. */
+float WorldSim::strideOfBlow(const Actor& a, const AttackStep& step) const {
+    constexpr float SETS_OFF = 0.35f, ARMS_LENGTH = 1.25f, AHEAD = 0.9f, SETTLES_IN = 0.06f;
+    const CharacterState& s = a.anim;
+    if (step.advance <= 0 || s.airborne || s.actionTime < SETS_OFF * step.windup || s.actionTime > step.windup + step.active) return 0;
+    float room = step.waveRange > 0 ? 0.0f : step.advance, nearest = std::numeric_limits<float>::max();
+    const float notices = step.range + step.advance;
+    for (const Actor& o : actors_) {
+        const Vec2 way = flatPos(o.anim.pos) - flatPos(s.pos);
+        if (o.faction == a.faction || !o.reachable() || length(way) > notices + colossalGirth(o) || std::abs(angleDiff(s.yaw, std::atan2(way.x, way.y))) > AHEAD) continue;
+        nearest = std::min(nearest, std::max(0.0f, length(way) - colossalGirth(o) - ARMS_LENGTH * std::max(1.0f, o.anim.scale)));
+    }
+    if (nearest < std::numeric_limits<float>::max()) room = nearest;
+    const float seconds = (1 - SETS_OFF) * step.windup + step.active - SETTLES_IN;
+    return std::min(room / SETTLES_IN, step.advance / std::max(seconds, SETTLES_IN));
+}
+
+void WorldSim::raiseBlow(Actor& a, const AttackStep& step, TriggerEvent on, const Actor* struck, float share) {
+    if (predicting_ || step.carrier == AbilityId::None) return;
+    constexpr float ALL_AROUND = 2.5f, MIDDLE_OF_THE_CUT = 0.5f;
+    const Vec2 facing{std::sin(a.anim.yaw), std::cos(a.anim.yaw)};
+    const float ahead = step.arc > ALL_AROUND ? 0.0f : MIDDLE_OF_THE_CUT * step.range;
+    const Vec3 where = struck && on == TriggerEvent::Hit ? struck->anim.pos : a.anim.pos + Vec3{facing.x * ahead, 0, facing.y * ahead};
+    raise(a, on, {abilityDef(step.carrier), BASIC_SLOT, where, facing, struck ? struck->id : 0, 0, share});
+}
+
+/** The shot leaves the muzzle when the wind-up ends, at the aimed target, else straight ahead. */
+void WorldSim::fireBasicShot(Actor& a, const BasicAttack& attack, const AttackStep& step) {
+    CharacterState& s = a.anim;
+    a.shotFired = true;
+    ++a.heat;
+    if (predicting_) return;
+    Vec2 dir{std::sin(s.yaw), std::cos(s.yaw)};
+    const Actor* mark = find(a.aimTarget);
+    if (mark && mark->alive() && mark->faction != a.faction) {
+        const Vec2 d = flatPos(mark->anim.pos) - flatPos(s.pos);
+        if (length(d) > 1e-3f && length(d) < step.range + 4.0f) dir = d * (1.0f / length(d));
+    }
+    Projectile shot;
+    shot.owner = a.id;
+    shot.from = a.faction;
+    shot.pos = s.pos + Vec3{dir.x * 0.5f, 1.35f * s.scale, dir.y * 0.5f};
+    shot.climb = mark ? climbTowards(mark, shot.pos, s.airborne) : climbOfView(a);
+    shot.speed = attack.projectileSpeed;
+    shot.left = step.range;
+    shot.damage = step.damage * outgoing(a);
+    shot.threat = step.threat;
+    shot.knockback = step.knockback;
+    shot.homing = step.homing;
+    shot.pierces = step.pierces;
+    shot.ability = step.carrier;
+    for (int k = 0; k < step.pellets; ++k) {
+        shot.dir = rotateOnGround(dir, step.spread * (float(k) - 0.5f * float(step.pellets - 1)));
+        projectiles_.push_back(shot);
+    }
+    a.momentum = std::min(1.0f, a.momentum + 0.25f);
+    a.momentumHold = std::max(a.momentumHold, 1.35f);
+    raiseBlow(a, step, TriggerEvent::Effect, nullptr);
+    events_.push_back({CombatEvent::Shot, a.id, a.aimTarget, shot.damage, shot.pos, -1, attack.style, s.attackStep}), events_.back().form = s.attackForm;
 }
 
 void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
     CharacterState& s = a.anim;
-    const AttackStep& st = ba.step[std::min<size_t>(s.attackStep, 3)];
+    const AttackStep& st = ba.at(s.attackStep);
     if (s.actionTime < st.windup) return;
-    if (ba.projectile) {  // rifle: one shot when the wind-up ends, at the aimed target, else straight ahead
-        if (s.attackStep != 0 || a.shotFired) return;
-        a.shotFired = true;
-        ++a.heat;
-        if (predicting_) return;
-        Vec2 dir{std::sin(s.yaw), std::cos(s.yaw)};
-        if (const Actor* t = a.aimTarget ? find(a.aimTarget) : nullptr; t && t->alive() && t->faction != a.faction) {
-            const Vec2 d = flatPos(t->anim.pos) - flatPos(s.pos);
-            if (length(d) > 1e-3f && length(d) < st.range + 4.0f) dir = d * (1.0f / length(d));
-        }
-        Projectile pr;
-        pr.owner = a.id;
-        pr.from = a.faction;
-        pr.dir = dir;
-        pr.pos = s.pos + Vec3{dir.x * 0.5f, 1.35f * s.scale, dir.y * 0.5f};
-        const Actor* mark = find(a.aimTarget);
-        pr.climb = mark ? climbTowards(mark, pr.pos, s.airborne) : climbOfView(a);
-        pr.speed = ba.projectileSpeed;
-        pr.left = st.range;
-        pr.damage = st.damage * outgoing(a);
-        pr.threat = st.threat;
-        projectiles_.push_back(pr);
-        a.momentum = std::min(1.0f, a.momentum + 0.25f);
-        a.momentumHold = std::max(a.momentumHold, 1.35f);
-        events_.push_back({CombatEvent::Shot, a.id, a.aimTarget, pr.damage, pr.pos, -1, ba.style, 0});
+    if (ba.projectile) {
+        if (st.move != AttackMove::Vent && !a.shotFired) fireBasicShot(a, ba, st);
         return;
     }
+    if (!std::exchange(a.blowRaised, true)) raiseBlow(a, st, TriggerEvent::Effect, nullptr);
     if (s.actionTime >= st.windup + st.active || a.shotFired) return;
     const float kineticMul = 1.0f + 0.15f * a.momentum;
     const float reach = st.range * s.scale, dmg = st.damage * outgoing(a) * kineticMul;
@@ -746,6 +790,8 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
         damageFrom(a.id, s.pos, o, dmg, st.threat, st.stagger);
         if (a.hitThisSwing.size() == 1) shadeRemembers(a, dmg);
         addNotches(a, o, st.notches, nullptr, -1);
+        raiseBlow(a, st, TriggerEvent::Hit, &o);
+        if (a.hitThisSwing.size() == 1) raiseBlow(a, st, TriggerEvent::Strike, &o);
         if (st.knockback > 0 && o.alive() && o.kind != EnemyKind::Boss && o.kind != EnemyKind::Brute && o.casting <= 0)
             shove(o, d, st.knockback, 0.2f);  // shield bash: shoved back
         if (st.heal > 0 && a.hitThisSwing.size() == 1) {  // Funkenglut: the first hit of the step heals the lowest ally
@@ -784,7 +830,8 @@ void WorldSim::sendBasicWave(Actor& a, const AttackStep& step, float speed) {
     wave.damage = step.damage * WAVE_SHARE * outgoing(a);
     wave.threat = step.threat;
     wave.width = step.waveWidth;
-    wave.tilt = s.attackStep == 1 ? -WAVE_TILT : WAVE_TILT;
+    wave.tilt = s.attackStep % 2 == 1 ? -WAVE_TILT : WAVE_TILT;
+    wave.ability = step.carrier, wave.share = WAVE_SHARE;
     wave.pierces = MAX_WAVE_BODIES;
     wave.hits = a.hitThisSwing;
     projectiles_.push_back(std::move(wave));
@@ -798,7 +845,7 @@ void WorldSim::updateCombat(Actor& a, float dt) {
     else if (heldInIce(a)) s.actionTime = std::min(s.actionTime, STARTLED_IN_ICE);
     else s.actionTime += (a.hitStop > 0 ? dt * 0.1f : dt) * a.enemy.rate * (s.action == Action::Attack1 || s.action == Action::Attack2 || s.action == Action::Attack3 ? a.fx.tempoFactor() : 1.0f);
     const BasicAttack* ba = classAttack(a);
-    if (a.swoopTime > 0 && ba && isAttack(s.action)) s.actionTime = std::min(s.actionTime, 0.95f * ba->step[std::min<size_t>(s.attackStep, 3)].windup);
+    if (a.swoopTime > 0 && ba && isAttack(s.action)) s.actionTime = std::min(s.actionTime, 0.95f * ba->at(s.attackStep).windup);
     const float dur = actionLength(a);
     const float t = s.actionTime / dur;
     const bool attacking = s.action == Action::Attack1 || s.action == Action::Attack2 || s.action == Action::Attack3;
@@ -827,9 +874,9 @@ void WorldSim::updateCombat(Actor& a, float dt) {
         const bool chain = a.queuedAttack && attacking;
         a.queuedAttack = false;
         finishAbility(a);
-        if (attacking && ba && ba->projectile && s.attackStep == 0 && a.heat >= ba->heatShots) {
+        if (attacking && ba && ba->projectile && s.attackStep != RIFLE_VENT && a.heat >= ba->heatShots) {
             a.heat = 0;  // the rifle is hot: vent instead of the next shot
-            startClassStep(a, 1);
+            startClassStep(a, RIFLE_VENT);
         } else if (chain) {
             a.combo = a.combo % 3 + 1;
             startAction(a, a.combo == 1 ? Action::Attack1 : a.combo == 2 ? Action::Attack2 : Action::Attack3);
@@ -1081,7 +1128,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
             p.holstered = false;
             finishAbility(p);
             if (ba && (ba->projectile || ba->sendsWaves() || s.airborne)) aimShot(p, in, *ba);
-            if (ba) startClassStep(p, 0);
+            if (ba) startClassStep(p, openingStep(p, *ba));
             else p.combo = 1, startAction(p, Action::Attack1);
         }
     }
@@ -1135,7 +1182,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         return;
     }
     const bool inTheHand = ba && !ba->projectile && !ba->sendsWaves();
-    if (inTheHand && isAttack(s.action) && s.actionTime < ba->step[std::min<size_t>(s.attackStep, 3)].windup && swoop(p, AIR_ATTACK_REACH, dt)) {
+    if (inTheHand && isAttack(s.action) && s.actionTime < ba->at(s.attackStep).windup && swoop(p, AIR_ATTACK_REACH, dt)) {
         s.boosting = false;
         updateCombat(p, dt);
         s.momentum = p.momentum;
@@ -1154,6 +1201,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
             const float lunge = finisher ? 0.95f : 0.65f;
             desired = facing * (!ranged && !s.airborne && t > 0.15f && t < 0.52f ? lunge : 0.0f);
             maxSpeed = (finisher ? 2.8f : 2.1f) + 1.6f * p.momentum;
+            if (ba) maxSpeed = strideOfBlow(p, ba->at(s.attackStep)), desired = facing * (maxSpeed > 0 ? 1.0f : 0.0f);
         } else if (!rifle && !s.airborne && !inRecovery(s, ba)) {
             maxSpeed *= SWING_MOVE_SPEED_SHARE;
         }

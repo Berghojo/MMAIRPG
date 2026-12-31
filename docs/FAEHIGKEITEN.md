@@ -154,6 +154,47 @@ Der Lader ist streng: unbekannte Schluessel, doppelte ids, fehlende Vorgaenger o
 gemeldet und die Datei abgelehnt. Eine neue Richtung braucht nur JSON. Eine neue Grundfaehigkeit braucht zusaetzlich einen
 Eintrag in `AbilityId` (Netz, Haltung und Symbol haengen daran).
 
+## Grundangriff je Pfad
+
+Der Pfad mit den meisten Knoten bestimmt, wie der Held normal zuschlaegt (`attackFormOf`, `classes.cpp`); ohne Knoten bleibt die schlichte
+Form. Alle Formen stehen in `assets/abilities/attacks.json`: je Schritt die Koerperfigur (`move`, `game/sim/attack_moves.*`), Zeiten, Schaden, Reichweite,
+Vorstoss (`advance`) und `triggers` wie bei einer Faehigkeit (Slot `BASIC_SLOT`). Beim Schuetzen ist Schritt 1 der Schuss, Schritt 2 das Ablassen,
+Schritt 3 der letzte Schuss davor. Der Test "keine Form schlaegt viel haerter oder schwaecher zu" haelt den Schaden zwischen 75 % und 145 % der schlichten Form.
+Ansehen: `mm_charview --archetype <0|1|2|3|8> --lod 1 --angriff 35 --out <ordner>` (ein Bild je Form, eine Zeile je Schlag).
+
+| Klasse | Pfad | Form | |
+|---|---|---|---|
+| Bollwerk | `flow` | Bebenschlag | Zwei Hiebe, dann kracht der Schild in den Boden und laesst ihn beben. |
+| Bollwerk | `ember` | Ambosshiebe | Schwere Hiebe wie am Amboss. Der Spalter setzt alles in Brand. |
+| Bollwerk | `oath` | Lichtwacht | Hieb, Rueckhand und ein Schildstoss, der dich und deine Gruppe mit Licht schuetzt. |
+| Bollwerk | `lightning` | Funkenschlag | Schneller als jeder andere Schildkampf. Der Schildhaken laedt einen Gegner auf. |
+| Bollwerk | `water` | Wellengang | Weite, wiegende Hiebe. Der Drehhieb verbindet die Gegner um dich mit einem Strom. |
+| Bollwerk | `thorns` | Rankenhiebe | Du bleibst in Deckung und schlaegst tief. Der Schildstoss laesst dir eine Dorne wachsen. |
+| Feldscher | `blood` | Aderschnitt | Der Stab schlaegt wie eine Sense. Der letzte Schnitt saugt Leben ab und gibt es dem am schwersten Verletzten. |
+| Feldscher | `holy` | Lichtsegen | Zwei Schwuenge, dann hebst du die Laterne: Licht heilt deine Gruppe und blendet die Gegner. |
+| Feldscher | `tech` | Kurzschluss | Praezise Stoesse. Der dritte entlaedt sich auf zwei weitere Gegner. |
+| Feldscher | `water` | Wellenschlag | Weite Kreise mit dem Stab. Der letzte holt ein wenig des eben verlorenen Lebens zurueck. |
+| Feldscher | `nature` | Saatstoss | Du stoesst den Stab in die Erde. Beim dritten Schlag befaellt eine Spore den Gegner. |
+| Feldscher | `wind` | Windreigen | Leicht und immer in Bewegung. Nach dem Kreisel lauft ihr alle schneller. |
+| Klinge | `storm` | Blitzklingen | Fuenfmal so schnell gedacht wie geschlagen: vier Stiche im Vorstossen, der letzte springt als Blitz weiter. |
+| Klinge | `venom` | Schlangenbiss | Niedrige, schleichende Schnitte. Jeder zweite Treffer vergiftet. |
+| Klinge | `steam` | Kolbenfaeuste | Kurze, harte Schlaege. Der Kreuzhieb baut Druck auf und stoesst zurueck. |
+| Klinge | `shadow` | Doppelgaenger | Du schlaegst weit und verschwindest halb darin. Nach dem Kreisel steht kurz dein Schatten neben dir. |
+| Klinge | `ice` | Fadenzieher | Weite Scherenschnitte. Jeder Abschluss setzt einen Anker, zwischen zweien spannt sich ein Eisfaden. |
+| Klinge | `fire` | Henkerstanz | Drehende, brennende Klingen. Je weniger Leben der Gegner hat, desto heisser brennt er. |
+| Schuetze | `electricity` | Spulenfeuer | Schnelles Feuer. Der letzte Schuss vor dem Abkuehlen springt als Blitz auf drei weitere Gegner. |
+| Schuetze | `powder` | Schrotsalve | Drei Kugeln auf kurze Entfernung. Der letzte Schuss ist eine Sprengladung. |
+| Schuetze | `technology` | Zielrechner | Ruhige, praezise Schuesse mit grosser Reichweite. Sie suchen ihr Ziel, der letzte durchschlaegt alles. |
+| Schuetze | `wind` | Jagdlauf | Schuesse aus der Drehung. Der letzte bringt dir eine Stufe auf deine Beute. |
+| Schuetze | `poison` | Giftpfeile | Leise Schuesse. Jeder letzte vergiftet, und der Vergiftete leidet unter jedem Schritt. |
+| Schuetze | `earth` | Gesteinsbrecher | Schwere Kugeln mit Wucht. Der letzte Schuss erschuettert sein Ziel. |
+| Ronin | `flow` | Kolbenschlag | Drei schwere Hiebe. Der dritte entlaedt Dampf und schleudert alle vor dir zurueck. |
+| Ronin | `ember` | Schmiedehiebe | Langsam und wuchtig. Jeder Hieb setzt in Brand, der Sprunghieb laesst den Boden brennen. |
+| Ronin | `oath` | Eissiegel | Schwertziehen aus der Ruhe: weite, stille Schnitte, die Frost bringen. Drei Frost frieren ein. |
+| Ronin | `wind` | Sturmtanz | Vier schnelle Schnitte im Vorwaertslaufen. Der Drehhieb bringt dir eine Boee. |
+| Ronin | `shade` | Schattenschritt | Tief geduckte Schnitte. Der letzte legt einen verborgenen Schnitt, der aufgeht, wenn du innehaeltst. |
+| Ronin | `bloom` | Bluetenreigen | Runde, fliessende Drehungen, die alles um dich treffen. Der zweite Dreher laesst eine Bluete wachsen. |
+
 ## Ablauf
 
 1. `AbilityLibrary` liest die Dateien und kennt die Wege (`AbilityDefinition::opens`), `EvolutionProgress` haelt die Knoten des

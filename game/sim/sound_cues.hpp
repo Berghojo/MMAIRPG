@@ -235,43 +235,46 @@ struct SwingCue {
     float gain = 0.8f, pitch = 1;
     bool silent = false;
 };
-inline SwingCue swingCue(AttackStyle style, int step) {
+inline AttackMove basicMove(AttackStyle style, int step, int form) { return basicAttack(style, form).at(step).move; }
+
+inline bool isFinalBlow(AttackStyle style, int step, int form) { return step == int(basicAttack(style, form).steps) - 1; }
+
+inline SwingCue swingCue(AttackStyle style, int step, int form = PLAIN_FORM) {
+    constexpr float SHOVE_PITCH = 0.8f, GREAT_BLADE_PITCH = 0.82f;
+    const AttackMove move = basicMove(style, step, form);
     SwingCue c;
+    if (style == AttackStyle::Rifle) {
+        c.sfx = mm::Sfx::RifleVent, c.gain = 0.55f, c.silent = move != AttackMove::Vent;
+        return c;
+    }
+    if (leadsWithShield(move)) {
+        c.sfx = mm::Sfx::SwingCleaver, c.pitch = SHOVE_PITCH, c.gain = 0.7f;
+        return c;
+    }
     switch (style) {
-        case AttackStyle::SabreShield:  // step 2 is the shield bash: a heavier, lower shove (the impact is on the hit)
-            c.sfx = step == 2 ? mm::Sfx::SwingCleaver : mm::Sfx::SwingSabre;
-            if (step == 2) c.pitch = 0.8f, c.gain = 0.7f;
-            break;
+        case AttackStyle::SabreShield: c.sfx = mm::Sfx::SwingSabre; break;
         case AttackStyle::LanternStaff: c.sfx = mm::Sfx::SwingStaff, c.gain = 0.75f; break;
         case AttackStyle::DualCleaver:
-            if (step >= 3) c.sfx = mm::Sfx::CleaverFinisher, c.gain = 0.85f;
-            else c.sfx = mm::Sfx::SwingCleaver, c.side = step == 1 ? 1.0f : -1.0f;  // alternating hands
+            if (strikesWithBoth(move)) c.sfx = mm::Sfx::CleaverFinisher, c.gain = 0.85f;
+            else c.sfx = mm::Sfx::SwingCleaver, c.side = strikesWithLeft(move) ? -1.0f : 1.0f;
             break;
-        case AttackStyle::GreatKatana: c.sfx = step == 2 ? mm::Sfx::CleaverFinisher : mm::Sfx::SwingSabre, c.pitch = 0.82f, c.gain = 0.85f; break;
-        case AttackStyle::Rifle:  // step 1 = the vent pause (the shot itself is CombatEvent::Shot)
-            c.sfx = mm::Sfx::RifleVent, c.gain = 0.55f, c.silent = step != 1;
-            break;
-        case AttackStyle::Sword: c.sfx = mm::Sfx(int(mm::Sfx::Swing1) + std::clamp(step, 0, 2)); break;
+        case AttackStyle::GreatKatana: c.sfx = isFinalBlow(style, step, form) ? mm::Sfx::CleaverFinisher : mm::Sfx::SwingSabre, c.pitch = GREAT_BLADE_PITCH, c.gain = 0.85f; break;
+        default: c.sfx = mm::Sfx(int(mm::Sfx::Swing1) + std::clamp(step, 0, 2)); break;
     }
     return c;
 }
 
-/** Extra or replacing hit sound of a melee basic attack, from the attacker's current step. */
 enum class HitCue { Material, ShieldBash, MaterialPlusSecondChop };
-inline HitCue hitCue(AttackStyle style, int step) {
-    if (style == AttackStyle::SabreShield && step == 2) return HitCue::ShieldBash;
-    if (style == AttackStyle::DualCleaver && step >= 3) return HitCue::MaterialPlusSecondChop;
+inline HitCue hitCue(AttackStyle style, int step, int form = PLAIN_FORM) {
+    const AttackMove move = basicMove(style, step, form);
+    if (leadsWithShield(move)) return HitCue::ShieldBash;
+    if (style == AttackStyle::DualCleaver && strikesWithBoth(move)) return HitCue::MaterialPlusSecondChop;
     return HitCue::Material;
 }
 
-inline bool cutsWithBlade(AttackStyle style, int step) {
-    switch (style) {
-        case AttackStyle::SabreShield: return step != 2;
-        case AttackStyle::DualCleaver:
-        case AttackStyle::GreatKatana:
-        case AttackStyle::Sword: return true;
-        default: return false;
-    }
+inline bool cutsWithBlade(AttackStyle style, int step, int form = PLAIN_FORM) {
+    if (style == AttackStyle::LanternStaff || style == AttackStyle::Rifle) return false;
+    return !leadsWithShield(basicMove(style, step, form));
 }
 
 struct StruckBody {
