@@ -131,6 +131,45 @@ private:
     std::unordered_map<int64_t, std::vector<Vec3>> cells_;
 };
 
+/** The ways up through the houses onto their flat roofs, which a dome or chimney of the neighbour may not cut off. */
+class RoofStairs {
+public:
+    explicit RoofStairs(const AuthoredScene& scene) {
+        for (const AuthoredBuilding& b : scene.buildings)
+            for (size_t i = 1; i < b.roofAccessPath.size(); ++i) addWay(b.roofAccessPath[i - 1], b.roofAccessPath[i]);
+    }
+    bool runThrough(const Mat4& at, Vec3 scale, const MeshCollisionBvh& shape) const {
+        const Vec3 low = shape.boundsMin() * scale, high = shape.boundsMax() * scale;
+        const Vec3 middle = at.transformPoint((low + high) * 0.5f);
+        const float radius = 0.5f * std::hypot(high.x - low.x, high.z - low.z) + BODY_ROOM;
+        const Mat4 inside = at.inverse();
+        for (int z = cellOf(middle.z - radius); z <= cellOf(middle.z + radius); ++z)
+            for (int x = cellOf(middle.x - radius); x <= cellOf(middle.x + radius); ++x) {
+                const auto cell = cells_.find(keyOf(x, z));
+                if (cell == cells_.end()) continue;
+                for (const Vec3& step : cell->second)
+                    if (blocks(inside.transformPoint(step), low, high)) return true;
+            }
+        return false;
+    }
+
+private:
+    static constexpr float CELL = 4.0f, STEP = 0.4f, BODY_ROOM = 0.45f, BODY_HEIGHT = 1.9f;
+    static int cellOf(float v) { return int(std::floor(v / CELL)); }
+    static int64_t keyOf(int x, int z) { return (int64_t(x) << 32) ^ int64_t(uint32_t(z)); }
+    static bool blocks(Vec3 p, Vec3 low, Vec3 high) {
+        return p.x > low.x - BODY_ROOM && p.x < high.x + BODY_ROOM && p.z > low.z - BODY_ROOM && p.z < high.z + BODY_ROOM && p.y + BODY_HEIGHT > low.y && p.y < high.y;
+    }
+    void addWay(Vec3 from, Vec3 to) {
+        const int steps = 1 + int(length(to - from) / STEP);
+        for (int k = 0; k <= steps; ++k) {
+            const Vec3 p = lerp3(from, to, float(k) / float(steps));
+            cells_[keyOf(cellOf(p.x), cellOf(p.z))].push_back(p);
+        }
+    }
+    std::unordered_map<int64_t, std::vector<Vec3>> cells_;
+};
+
 constexpr float ROOM_AT_DOOR = 1.1f, ROOM_UNDER_ARCH = 2.6f;
 
 float footprintOf(const MeshCollisionBvh& shape) {
@@ -138,12 +177,13 @@ float footprintOf(const MeshCollisionBvh& shape) {
     return std::max({std::abs(low.x), std::abs(high.x), std::abs(low.z), std::abs(high.z)});
 }
 
-void addDecoration(const AuthoredProp& prop, const PropBody& body, const MeshCollisionBvh* whole, const PoleShapes& poles, const Doorsteps& doors, int breakable, MeshCollisionBvh& out) {
+void addDecoration(const AuthoredProp& prop, const PropBody& body, const MeshCollisionBvh* whole, const PoleShapes& poles, const Doorsteps& doors, const RoofStairs& stairs, int breakable, MeshCollisionBvh& out) {
     const Mat4 at = uprightTransform(prop);
     const bool freeStanding = prop.building < 0;
     if (body.shape == PropBody::Shape::Whole) {
         const float broad = std::max(prop.scale.x, prop.scale.z);
         if (!whole || (freeStanding && doors.touchedBy(prop.pos, footprintOf(*whole) * broad + ROOM_AT_DOOR))) return;
+        if (prop.storey == STOREY_ROOF && stairs.runThrough(at, {broad, prop.scale.y, broad}, *whole)) return;
         out.addInstance(whole, at * Mat4::scale({broad, prop.scale.y, broad}), COL_WALKABLE | COL_SOLID, prop.building, breakable);
         return;
     }
@@ -375,12 +415,13 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
     const CollisionShapes used = collisionShapes(sc.props);
     const PoleShapes poles;
     const Doorsteps doors(sc);
+    const RoofStairs stairs(sc);
     for (size_t index = 0; index < sc.props.size(); ++index) {
         const AuthoredProp& prop = sc.props[index];
         const int breakable = prop.building < 0 && breakableKind(prop.glb) ? int(index) : -1;
         if (const std::optional<PropBody> body = bodyOfDecoration(prop)) {
             const auto whole = used.find(prop.glb);
-            addDecoration(prop, *body, whole == used.end() ? nullptr : whole->second.get(), poles, doors, breakable, outData.collision);
+            addDecoration(prop, *body, whole == used.end() ? nullptr : whole->second.get(), poles, doors, stairs, breakable, outData.collision);
             continue;
         }
         if (!blocksOrCarries(prop)) continue;

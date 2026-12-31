@@ -64,6 +64,12 @@ constexpr SolidDecoration DECORATIONS[] = {
     {"crown_stack", WHOLE},
     {"crown_turret", WHOLE},
     {"crown_cupola", WHOLE},
+    {"crown_dome", WHOLE},
+    {"crest", WHOLE},
+    {"roofprop_vents", WHOLE},
+    {"roofprop_garden", WHOLE},
+    {"roofprop_laundry", WHOLE},
+    {"roofprop_pigeons", WHOLE},
 };
 
 std::string_view pieceName(const std::string& glb) {
@@ -71,11 +77,16 @@ std::string_view pieceName(const std::string& glb) {
     name.remove_prefix(name.find_last_of('/') + 1);
     return name.substr(0, name.find_last_of('.'));
 }
+
+std::string_view withoutWidth(std::string_view name) {
+    const size_t last = name.find_last_not_of("0123456789");
+    return last != std::string_view::npos && last + 1 < name.size() && name[last] == '_' ? name.substr(0, last) : name;
+}
 }
 
 std::optional<PropBody> bodyOfDecoration(const AuthoredProp& prop) {
     if (prop.collides || prop.walkable || !prop.visible || prop.lod == LOD_SHELL) return std::nullopt;
-    const std::string_view name = pieceName(prop.glb);
+    const std::string_view name = withoutWidth(pieceName(prop.glb));
     const auto* found = std::find_if(std::begin(DECORATIONS), std::end(DECORATIONS), [&](const SolidDecoration& d) { return name == d.name; });
     if (found == std::end(DECORATIONS)) return std::nullopt;
     return found->body;

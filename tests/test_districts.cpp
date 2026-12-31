@@ -2,6 +2,7 @@
 #include <array>
 #include <cstdio>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <set>
 #include <string>
@@ -354,6 +355,29 @@ TEST("Karten: Laternen, Baeume, Kuebel und Kisten lassen niemanden hindurch") {
         std::cout << "        " << game::mapInfo(map).key << ": " << open << " von " << probed << " offen\n";
         CHECK(probed > 500);
         CHECK(open < probed / 20);
+    }
+}
+
+TEST("Karten: was auf den Daechern steht, laesst niemanden hindurch") {
+    for (const MapId map : {MapId::Wissenschaftsbezirk, MapId::Atoxic}) {
+        Arena arena(map);
+        const std::map<std::string, Vec3> standing{{"chimney", {0.45f, 0, 0.03f}}, {"roofprop_garden", {1.5f, 0, -0.6f}}, {"roofprop_vents", {1.4f, 0, -1.2f}}, {"roofprop_laundry", {1.5f, 0, -1.05f}},
+            {"roofprop_pigeons", {1.5f, 0, -0.85f}}, {"roofprop_shed", {2.55f, 0, -1.5f}}, {"roofprop_tank", {0.6f, 0, -1.5f}}, {"roofprop_skylight", {1.5f, 0, -0.65f}}};
+        std::map<std::string, std::pair<int, int>> kinds;
+        for (const mm::AuthoredProp& prop : arena.data.scene.props) {
+            const std::string file = std::filesystem::path(prop.glb).stem().string();
+            const auto place = standing.find(file);
+            if (prop.lod == mm::LOD_SHELL || place == standing.end()) continue;
+            const Vec3 middle = prop.pos + mm::Quat::euler(0, prop.rotEuler.y, 0).rotate(place->second);
+            auto& [probed, open] = kinds[file];
+            ++probed;
+            open += length(arena.data.collision.resolveCapsule(middle, 0.35f, 1.8f) - middle) < 0.03f ? 1 : 0;
+        }
+        CHECK_EQ(kinds.size(), standing.size());
+        for (const auto& [kind, count] : kinds) {
+            std::cout << "        " << game::mapInfo(map).key << " " << kind << ": " << count.second << " von " << count.first << " offen\n";
+            CHECK(count.second <= count.first / 20);
+        }
     }
 }
 
